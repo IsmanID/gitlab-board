@@ -11,7 +11,7 @@
 //   MOCK=1            data contoh, buat lihat tampilan tanpa token
 const http = require('http');
 
-const APP_VERSION = '0.3.0-alpha.1';
+const APP_VERSION = '0.3.0-alpha.2';
 
 const BASE = (process.env.GITLAB_BASE_URL || 'https://git.pentacode.id').replace(/\/$/, '');
 const TOKEN = process.env.GITLAB_API_TOKEN || '';
@@ -333,8 +333,11 @@ const HTML = `<!doctype html>
   *{box-sizing:border-box}
   html{overflow-x:clip;scroll-behavior:smooth}
   body{margin:0;background:var(--bg);color:var(--ink);
-    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",Roboto,"Helvetica Neue",sans-serif;
-    font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+    font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    letter-spacing:-.005em;
+    font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    text-rendering:optimizeLegibility}
   a{color:var(--accent);text-decoration:none}
   a:hover{text-decoration:underline}
   button{font:inherit;cursor:pointer;color:inherit}
@@ -348,17 +351,17 @@ const HTML = `<!doctype html>
   .bar{max-width:1280px;margin:0 auto;padding:0 20px;min-height:60px;
     display:flex;align-items:center;gap:14px}
   .logo{width:32px;height:32px;border-radius:9px;background:var(--ink);color:#fff;flex:none;
-    display:grid;place-items:center;font-weight:800;font-size:16px;letter-spacing:-.02em;
+    display:grid;place-items:center;font-weight:700;font-size:16px;letter-spacing:-.02em;
     box-shadow:inset 0 -3px 0 var(--accent)}
   .brand{display:flex;align-items:baseline;gap:8px;min-width:0}
-  h1{font-size:17px;margin:0;letter-spacing:-.02em;font-weight:750;white-space:nowrap}
+  h1{font-size:17px;margin:0;letter-spacing:-.02em;font-weight:700;white-space:nowrap}
   .ver{color:var(--faint);font-size:12px;white-space:nowrap}
   nav{display:flex;gap:2px;margin-left:10px;background:var(--bg);
     border:1px solid var(--border);border-radius:10px;padding:3px;position:relative}
   nav a{position:relative;z-index:1;padding:7px 16px;border-radius:7px;font-size:14px;
-    color:var(--muted);font-weight:550;transition:color .2s var(--ease-out);white-space:nowrap}
+    color:var(--muted);font-weight:500;transition:color .2s var(--ease-out);white-space:nowrap}
   nav a:hover{text-decoration:none;color:var(--ink)}
-  nav a[aria-current="page"]{color:var(--ink);font-weight:650}
+  nav a[aria-current="page"]{color:var(--ink);font-weight:600;background:var(--surface);box-shadow:var(--shadow-sm)}
   .nav-thumb{position:absolute;top:3px;bottom:3px;left:0;border-radius:7px;background:var(--surface);
     box-shadow:var(--shadow-sm);border:1px solid var(--border);
     transition:transform .32s var(--ease-spring),width .32s var(--ease-spring)}
@@ -392,7 +395,7 @@ const HTML = `<!doctype html>
   .page{animation:page-in .34s var(--ease-out)}
   .page[hidden]{display:none}
   @keyframes page-in{from{opacity:0;transform:translateY(10px)}}
-  h2{font-size:20px;margin:0;letter-spacing:-.02em;font-weight:750}
+  h2{font-size:20px;margin:0;letter-spacing:-.02em;font-weight:700;line-height:1.25}
   .sub{color:var(--muted);font-size:13.5px;margin:4px 0 0}
 
   /* ---------- KPI strip ---------- */
@@ -403,9 +406,9 @@ const HTML = `<!doctype html>
   .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--border-strong)}
   .kpi.k-fail::before{background:var(--fail)} .kpi.k-run::before{background:var(--run)}
   .kpi.k-ok::before{background:var(--ok)}
-  .kpi .num{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+  .kpi .num{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
   .kpi.k-fail .num{color:var(--fail)} .kpi.k-run .num{color:var(--run)}
-  .kpi .lbl{color:var(--muted);font-size:12.5px;font-weight:550;margin-top:2px;
+  .kpi .lbl{color:var(--muted);font-size:12.5px;font-weight:500;margin-top:2px;
     text-transform:uppercase;letter-spacing:.05em}
   @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 
@@ -416,17 +419,17 @@ const HTML = `<!doctype html>
     border-bottom:1px solid var(--border);margin:0 -16px;padding:0 16px}
   .tabs::-webkit-scrollbar{display:none}
   .tab{border:0;background:none;padding:12px 12px 10px;min-height:44px;white-space:nowrap;
-    font-size:14px;color:var(--muted);font-weight:550;transition:color .2s var(--ease-out)}
+    font-size:14px;color:var(--muted);font-weight:500;transition:color .2s var(--ease-out)}
   .tab:hover{color:var(--ink)}
   .tab[aria-selected="true"]{color:var(--ink);font-weight:700}
   .tab .n{color:var(--faint);font-size:12px;margin-left:5px;font-weight:500}
   .tab-line{position:absolute;bottom:-1px;left:0;height:2px;background:var(--accent);
     border-radius:2px;transition:transform .32s var(--ease-spring),width .32s var(--ease-spring)}
   .filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .filters .lbl{font-size:13px;color:var(--muted);font-weight:550}
+  .filters .lbl{font-size:13px;color:var(--muted);font-weight:500}
   .chip{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:6px 13px;
     border:1px solid var(--border);border-radius:999px;background:var(--surface);
-    font-size:13px;font-weight:550;color:var(--muted);
+    font-size:13px;font-weight:500;color:var(--muted);
     transition:background .18s var(--ease-out),color .18s,border-color .18s,transform .12s var(--ease-out)}
   .chip:hover{border-color:var(--border-strong);color:var(--ink);transform:translateY(-1px)}
   .chip:active{transform:scale(.96)}
@@ -440,9 +443,9 @@ const HTML = `<!doctype html>
   .view-toggle{display:inline-flex;background:var(--bg);border:1px solid var(--border);
     border-radius:9px;padding:3px;position:relative}
   .view-toggle button{position:relative;z-index:1;border:0;background:none;padding:6px 14px;
-    min-height:34px;border-radius:6px;font-size:13px;font-weight:550;color:var(--muted);
+    min-height:34px;border-radius:6px;font-size:13px;font-weight:500;color:var(--muted);
     display:inline-flex;align-items:center;gap:6px;transition:color .2s var(--ease-out)}
-  .view-toggle button[aria-pressed="true"]{color:var(--ink);font-weight:700}
+  .view-toggle button[aria-pressed="true"]{color:var(--ink);font-weight:700;background:var(--surface);box-shadow:var(--shadow-sm)}
   .vt-thumb{position:absolute;top:3px;bottom:3px;left:0;border-radius:6px;background:var(--surface);
     border:1px solid var(--border);box-shadow:var(--shadow-sm);
     transition:transform .3s var(--ease-spring),width .3s var(--ease-spring)}
@@ -475,7 +478,7 @@ const HTML = `<!doctype html>
   .card h3 a:hover{color:var(--accent);text-decoration:none}
   .path{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .badge{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;
-    padding:3px 10px;border-radius:999px;font-size:11px;font-weight:750;
+    padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;
     letter-spacing:.05em;text-transform:uppercase}
   .badge .dot{width:6px;height:6px}
   .b-success{background:var(--ok-soft);color:var(--ok)}
@@ -500,15 +503,15 @@ const HTML = `<!doctype html>
     transition:border-color .15s,background .15s}
   .artifact:hover{border-color:var(--border-strong);background:#fbfcfd}
   .artifact svg{flex:none;color:var(--muted)}
-  .artifact .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+  .artifact .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
   .artifact .sz{color:var(--faint);font-size:12px;flex:none}
   .artifact .acts{margin-left:auto;display:flex;gap:12px;flex:none}
-  .artifact .acts a{font-weight:650;font-size:13px;padding:4px 0}
+  .artifact .acts a{font-weight:600;font-size:13px;padding:4px 0}
   .commit{display:flex;gap:10px;border-top:1px solid var(--border);padding-top:12px;font-size:13px;min-width:0}
   .avatar{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;
-    background:var(--accent-soft);color:var(--accent-ink);font-size:11px;font-weight:750;
+    background:var(--accent-soft);color:var(--accent-ink);font-size:11px;font-weight:700;
     box-shadow:inset 0 0 0 1px rgba(51,70,211,.18)}
-  .commit .who{font-weight:650}
+  .commit .who{font-weight:600}
   .commit .when{color:var(--faint)}
   .commit .title{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .meta{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);
@@ -539,7 +542,7 @@ const HTML = `<!doctype html>
   .who-cell{display:flex;align-items:center;gap:8px;white-space:nowrap}
   .who-cell .avatar{width:24px;height:24px;font-size:9.5px}
   .ago{color:var(--faint);font-size:12px}
-  .art-link{display:inline-flex;align-items:center;gap:4px;font-weight:650;font-size:12.5px;margin-left:8px}
+  .art-link{display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:12.5px;margin-left:8px}
 
   /* ---------- skeleton & state ---------- */
   .skel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
@@ -564,9 +567,9 @@ const HTML = `<!doctype html>
   .seg{display:inline-flex;background:var(--surface);border:1px solid var(--border);
     border-radius:10px;padding:3px;position:relative;box-shadow:var(--shadow-sm)}
   .seg button{position:relative;z-index:1;border:0;background:none;padding:8px 18px;min-height:38px;
-    border-radius:7px;font-size:13.5px;font-weight:550;color:var(--muted);
-    transition:color .2s var(--ease-out)}
-  .seg button[aria-pressed="true"]{color:#fff;font-weight:700}
+    border-radius:7px;font-size:13.5px;font-weight:500;color:var(--muted);
+    transition:color .2s var(--ease-out),background .25s var(--ease-out)}
+  .seg button[aria-pressed="true"]{color:#fff;font-weight:700;background:var(--ink)}
   .seg-thumb{position:absolute;top:3px;bottom:3px;left:0;border-radius:7px;background:var(--ink);
     transition:transform .32s var(--ease-spring),width .32s var(--ease-spring)}
   .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:14px}
@@ -586,13 +589,13 @@ const HTML = `<!doctype html>
   .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin-top:14px}
   .bar-row{display:grid;grid-template-columns:minmax(72px,110px) 1fr 40px;gap:10px;
     align-items:center;font-size:13.5px;padding:4px 0}
-  .bar-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
-  .bar{height:9px;background:#edf0f4;border-radius:5px;overflow:hidden}
-  .bar i{display:block;height:100%;background:var(--accent);border-radius:5px;
+  .bar-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  .cbar{display:block;height:9px;background:#e6eaf0;border-radius:5px;overflow:hidden}
+  .cbar i{display:block;height:100%;min-width:3px;background:var(--accent);border-radius:5px;
     transform-origin:0 50%;animation:growx .6s var(--ease-out) both}
   @keyframes growx{from{transform:scaleX(0)}}
   .bar-row .ct{text-align:right;color:var(--muted);font-weight:600}
-  .big{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+  .big{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
   .stale-row{display:flex;gap:8px;align-items:baseline;padding:6px 0;font-size:13.5px;
     border-bottom:1px solid #eef0f3}
   .stale-row:last-child{border-bottom:0}
@@ -769,7 +772,11 @@ function countUp(el, to){
 
 /* ---------- sliding thumb helper ---------- */
 function slideThumb(thumb, target){
-  if (!target) return;
+  if (!thumb || !target) return;
+  if (!target.offsetWidth) {           // masih hidden / belum layout
+    requestAnimationFrame(() => slideThumb(thumb, target));
+    return;
+  }
   thumb.style.width = target.offsetWidth + 'px';
   thumb.style.transform = 'translateX(' + target.offsetLeft + 'px)';
 }
@@ -784,6 +791,7 @@ function showPage(p, push){
     else a.removeAttribute('aria-current');
   });
   slideThumb($('navThumb'), document.querySelector('nav a[data-nav="' + p + '"]'));
+  requestAnimationFrame(() => { positionSegThumb(); positionVtThumb(); positionTabLine(); });
   const sec = $(p === 'board' ? 'page-board' : 'page-report');
   sec.classList.remove('page'); void sec.offsetWidth; sec.classList.add('page');
   if (push) history.pushState({page:p}, '', p === 'report' ? '/report' : '/');
@@ -931,6 +939,7 @@ function renderKpis(){
 function renderGrid(vis, animateIn){
   const area = $('boardArea');
   let grid = area.querySelector('.grid');
+  if (grid) grid.querySelectorAll('.skel').forEach(el => el.remove());
   if (!grid) {
     area.innerHTML = '<div class="grid"></div>';
     grid = area.querySelector('.grid');
@@ -1093,7 +1102,7 @@ function renderReport(r){
       '<div class="panel" style="animation-delay:120ms"><h3>Siapa paling aktif commit</h3><p class="hint">' + esc(r.range_label) + '</p>' +
         (r.committers.length ? r.committers.slice(0,10).map((c,i) =>
           '<div class="bar-row"><span class="nm" title="' + esc(c.name) + '">' + esc(c.name) + '</span>' +
-          '<span class="bar"><i style="width:' + Math.round(c.count/max*100) + '%;animation-delay:' + (i*45) + 'ms"></i></span>' +
+          '<span class="cbar"><i style="width:' + Math.round(c.count/max*100) + '%;animation-delay:' + (i*45) + 'ms"></i></span>' +
           '<span class="ct">' + c.count + '</span></div>').join('')
         : '<p class="hint">Tidak ada commit pada rentang ini.</p>') + '</div>' +
       '<div class="panel" style="animation-delay:170ms"><h3>Success rate pipeline</h3><p class="hint">' + esc(r.range_label) + '</p>' +
@@ -1150,16 +1159,34 @@ function hideBanner(){
 $('retryBtn').addEventListener('click', () => refresh(true));
 
 async function fetchJSON(url){
-  const res = await fetch(url);
+  const opts = {};
+  try { opts.signal = AbortSignal.timeout(15000); } catch (_) {}
+  const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
   return data;
 }
 
+const skelTimers = {};
+function armSkelWatchdog(key, ms, fn){
+  clearTimeout(skelTimers[key]);
+  skelTimers[key] = setTimeout(fn, ms);
+}
+function disarmSkelWatchdog(key){ clearTimeout(skelTimers[key]); }
+
 async function loadBoard(manual){
-  if (!boardData) $('boardArea').innerHTML = skeletonCards(6);
+  if (!boardData) {
+    $('boardArea').innerHTML = skeletonCards(6);
+    armSkelWatchdog('board', 12000, () => {
+      if (boardData) return;
+      $('boardArea').innerHTML = '';
+      $('boardErrorText').textContent = 'Memuat data terlalu lama. Server GitLab mungkin sedang sibuk.';
+      $('boardError').hidden = false;
+    });
+  }
   try {
     const b = await fetchJSON('/api/board');
+    disarmSkelWatchdog('board');
     const animateIn = firstBoardPaint;
     boardData = b; boardAt = b.generated_at; firstBoardPaint = false;
     $('ver').textContent = b.version ? 'v' + b.version : '';
@@ -1168,6 +1195,7 @@ async function loadBoard(manual){
     renderBoard(animateIn);
     return true;
   } catch (e) {
+    disarmSkelWatchdog('board');
     if (boardData) {
       showBanner('Offline / gagal ambil data (' + e.message + ') — menampilkan data terakhir pukul ' + clock(boardAt) + '.');
     } else {
@@ -1182,14 +1210,24 @@ async function loadBoard(manual){
 }
 
 async function loadReport(manual){
-  if (!reportData) $('reportArea').innerHTML = skeletonReport();
+  if (!reportData) {
+    $('reportArea').innerHTML = skeletonReport();
+    armSkelWatchdog('report', 12000, () => {
+      if (reportData) return;
+      $('reportArea').innerHTML = '';
+      $('reportErrorText').textContent = 'Memuat report terlalu lama. Server GitLab mungkin sedang sibuk.';
+      $('reportError').hidden = false;
+    });
+  }
   try {
     const r = await fetchJSON('/api/report?by=' + by);
+    disarmSkelWatchdog('report');
     reportData = r; reportAt = r.generated_at;
     hideBanner();
     renderReport(r);
     return true;
   } catch (e) {
+    disarmSkelWatchdog('report');
     if (reportData) {
       showBanner('Offline / gagal ambil report (' + e.message + ') — menampilkan data terakhir pukul ' + clock(reportAt) + '.');
     } else {
@@ -1202,13 +1240,17 @@ async function loadReport(manual){
   }
 }
 
+let refreshQueued = false;
 async function refresh(manual){
-  if (fetching) return;
+  if (fetching) { refreshQueued = true; return; }
   setBusy(true);
   try {
     if (page === 'board') await loadBoard(manual);
     else await loadReport(manual);
-  } finally { setBusy(false); }
+  } finally {
+    setBusy(false);
+    if (refreshQueued) { refreshQueued = false; refresh(manual); }
+  }
 }
 
 addEventListener('offline', () => {
@@ -1222,6 +1264,10 @@ $('viewGrid').setAttribute('aria-pressed', String(view === 'grid'));
 $('viewTable').setAttribute('aria-pressed', String(view === 'table'));
 showPage(page, false);
 requestAnimationFrame(() => { positionVtThumb(); positionSegThumb(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+  slideThumb($('navThumb'), document.querySelector('nav a[aria-current="page"]'));
+  positionSegThumb(); positionVtThumb(); positionTabLine();
+});
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 </script></body></html>`;

@@ -4,6 +4,28 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.3.0-alpha.2 — 2026-12-29
+
+Perbaikan dari temuan live v0.3.0-alpha.1:
+
+- Bar "Siapa paling aktif commit" tidak ter-render: class track bar
+  (`.bar`) tabrakan dengan class navbar `.bar` sehingga track jadi
+  flex 1280px dan fill-nya lebar 0. Track diganti nama jadi `.cbar`.
+- Skeleton kartu nyangkut di bawah grid setelah data datang: container
+  skeleton dipakai ulang render grid tanpa membersihkan kartu
+  skeleton-nya. Sekarang selalu dibersihkan; ditambah watchdog 12 detik
+  (skeleton diganti error state + tombol coba lagi), timeout fetch
+  15 detik, dan antrean refresh supaya pindah halaman saat fetch
+  berjalan tidak meninggalkan halaman kosong.
+- Segmented Hari/Minggu/Bulan tampak putih/tidak terpilih: thumb
+  dihitung saat halaman report masih hidden (lebar 0) dan tidak pernah
+  diposisikan ulang. Sekarang semua thumb diposisikan ulang tiap pindah
+  halaman + setelah font dimuat, dan state aktif punya background
+  sendiri sebagai fallback.
+- Font lebih smooth: stack sistem rapi (system-ui di depan),
+  -moz-osx-font-smoothing, bobot dinormalisasi ke langkah standar
+  (500/600/700) biar tidak ada synthetic bold, letter-spacing halus.
+
 ## v0.3.0-alpha.1 — 2026-12-29
 
 - UI dirombak lebih kece: navbar dengan navigasi Board | Report
