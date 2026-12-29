@@ -10,6 +10,8 @@
 //   MOCK=1            data contoh, buat lihat tampilan tanpa token
 const http = require('http');
 
+const APP_VERSION = '0.1.0-alpha.1';
+
 const BASE = (process.env.GITLAB_BASE_URL || 'https://git.pentacode.id').replace(/\/$/, '');
 const TOKEN = process.env.GITLAB_API_TOKEN || '';
 const GROUP_ID = process.env.GITLAB_GROUP_ID || '';
@@ -89,7 +91,7 @@ async function buildBoard() {
   if (MOCK) return mockBoard();
   const projects = await listProjects();
   const board = await pool(projects, 4, projectBoard);
-  return { generated_at: new Date().toISOString(), projects: board };
+  return { version: APP_VERSION, generated_at: new Date().toISOString(), projects: board };
 }
 
 async function buildReport(days) {
@@ -154,7 +156,7 @@ function mockBoard() {
     last_commit: { short_id: 'a1b2c3d4', title: 'fix: contoh commit terakhir', author_name: author,
       author_email: 'x@pentacode.id', committed_date: new Date(now - hoursAgo * 3600e3).toISOString(), web_url: '#' },
   });
-  return { generated_at: new Date().toISOString(), projects: [
+  return { version: APP_VERSION, generated_at: new Date().toISOString(), projects: [
     mk('poinq', 'success', 'Isman', 1, [['preflight','success'],['php-lint','success'],['phpunit','success'],['deploy-production','success']], 2),
     mk('djarum-mcd', 'running', 'Siddiq', 0.2, [['preflight','success'],['phpunit','running'],['deploy-production','pending']], 0),
     mk('sakatonik-goes-to-korea', 'failed', 'Kenny', 5, [['preflight','success'],['semgrep','failed'],['deploy-production','skipped']], 1),
@@ -163,7 +165,7 @@ function mockBoard() {
   ]};
 }
 function mockReport(days) {
-  return { generated_at: new Date().toISOString(), days,
+  return { version: APP_VERSION, generated_at: new Date().toISOString(), days,
     committers: [{ name: 'Isman', count: 34 }, { name: 'Siddiq', count: 21 }, { name: 'Kenny', count: 12 }, { name: 'Faisal', count: 5 }],
     pipelines: { success: 58, failed: 9, other: 4 },
     stale: [{ name: 'contoh-basi', path: 'pentacode/contoh-basi', last_activity_at: new Date(Date.now() - 21 * 86400e3).toISOString(), web_url: '#' }] };
@@ -193,7 +195,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ error: String(e.message || e) }));
   }
 });
-server.listen(PORT, () => console.log(`gitlab-board jalan di :${PORT} (mock=${MOCK})`));
+server.listen(PORT, () => console.log(`gitlab-board v${APP_VERSION} jalan di :${PORT} (mock=${MOCK})`));
 
 const HTML = `<!doctype html>
 <html lang="id"><head><meta charset="utf-8">
@@ -234,6 +236,7 @@ const HTML = `<!doctype html>
 </style></head><body>
 <header>
   <h1>GitLab Board</h1>
+  <span class="muted" id="ver"></span>
   <span class="muted" id="updated">memuat…</span>
   <span style="flex:1"></span>
   <span class="muted">Report:</span>
@@ -263,6 +266,7 @@ async function load(){
     ]);
     if (b.error) throw new Error(b.error);
     document.getElementById('err').innerHTML = '';
+    document.getElementById('ver').textContent = b.version ? 'v' + b.version : '';
     document.getElementById('updated').textContent =
       'diperbarui ' + new Date(b.generated_at).toLocaleTimeString('id-ID') + ' · auto-refresh 60 detik';
     document.getElementById('board').innerHTML = b.projects.map(p => \`
