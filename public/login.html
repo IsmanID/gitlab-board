@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk — GitLab Board</title>
+<style>
+  :root{--bg:#f5f6f8;--surface:#fff;--ink:#14181f;--muted:#5b6572;--faint:#8b95a3;
+    --border:#e3e7ec;--accent:#3346d3;--accent-soft:#e9ecfc;--fail:#d92d20;
+    --shadow-lg:0 12px 28px rgba(16,24,40,.12),0 4px 8px rgba(16,24,40,.06);
+    --ease-out:cubic-bezier(.2,0,0,1);--ease-spring:cubic-bezier(.34,1.4,.64,1)}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--bg);
+    color:var(--ink);padding:20px;
+    font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+    box-shadow:var(--shadow-lg);padding:32px 28px;width:min(360px,100%);text-align:center;
+    animation:rise .45s var(--ease-out) both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+  .logo{width:44px;height:44px;border-radius:12px;background:var(--ink);color:#fff;margin:0 auto 14px;
+    display:grid;place-items:center;font-weight:700;font-size:21px;box-shadow:inset 0 -4px 0 var(--accent)}
+  h1{font-size:19px;margin:0;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+  .dots{display:flex;gap:12px;justify-content:center;margin:26px 0 6px}
+  .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);
+    transition:background .18s,border-color .18s,transform .18s var(--ease-spring)}
+  .dot.on{background:var(--accent);border-color:var(--accent);transform:scale(1.15)}
+  .dots.shake{animation:shake .4s var(--ease-out)}
+  @keyframes shake{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}
+    70%{transform:translateX(-4px)}90%{transform:translateX(2px)}}
+  .msg{min-height:22px;font-size:13.5px;color:var(--fail);margin:4px 0 10px}
+  .msg.ok{color:#147a3d}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .key{height:60px;border:1px solid var(--border);background:var(--surface);border-radius:14px;
+    font-size:21px;font-weight:600;cursor:pointer;color:var(--ink);
+    transition:background .15s,transform .12s var(--ease-out),border-color .15s;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .key:hover{background:var(--accent-soft);border-color:var(--accent)}
+  .key:active{transform:scale(.94)}
+  .key.ghost{border-color:transparent;background:transparent;color:var(--muted);font-size:15px}
+  .key:disabled{opacity:.45;cursor:default;transform:none}
+  .window{height:3px;background:var(--border);border-radius:2px;margin-top:20px;overflow:hidden}
+  .window i{display:block;height:100%;background:var(--accent);border-radius:2px;width:100%;
+    transform-origin:left}
+  .ver{color:var(--faint);font-size:12px;margin-top:16px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head><body>
+<main class="card">
+  <div class="logo" aria-hidden="true">G</div>
+  <h1>GitLab Board</h1>
+  <p class="sub">Masukkan kode 6 digit dari aplikasi authenticator kamu.</p>
+  <div class="dots" id="dots" aria-label="Kode terisi 0 dari 6 digit">
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+  <p class="msg" id="msg" role="alert"></p>
+  <div class="pad" id="pad"></div>
+  <div class="window" title="Sisa waktu kode"><i id="winBar"></i></div>
+  <p class="ver" id="ver"></p>
+</main>
+<script>
+var code = '', busy = false;
+var dotsEl = document.getElementById('dots');
+var msgEl = document.getElementById('msg');
+var padEl = document.getElementById('pad');
+var keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+keys.forEach(function(k){
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'key' + (k === '' ? ' ghost' : '');
+  b.textContent = k; b.dataset.k = k;
+  if (k === '') b.disabled = true;
+  b.setAttribute('aria-label', k === '⌫' ? 'Hapus' : 'Angka ' + k);
+  b.addEventListener('click', function(){ press(k); });
+  padEl.appendChild(b);
+});
+function render(){
+  var dots = dotsEl.children;
+  for (var i = 0; i < 6; i++) dots[i].classList.toggle('on', i < code.length);
+  dotsEl.setAttribute('aria-label', 'Kode terisi ' + code.length + ' dari 6 digit');
+}
+function press(k){
+  if (busy) return;
+  msgEl.textContent = ''; msgEl.className = 'msg';
+  if (k === '⌫') code = code.slice(0, -1);
+  else if (/^\d$/.test(k) && code.length < 6) code += k;
+  render();
+  if (code.length === 6) submit();
+}
+document.addEventListener('keydown', function(e){
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('⌫');
+});
+function fail(text){
+  msgEl.textContent = text;
+  dotsEl.classList.remove('shake'); void dotsEl.offsetWidth;
+  dotsEl.classList.add('shake');
+  code = ''; render();
+}
+async function submit(){
+  busy = true;
+  try {
+    var res = await fetch('/api/login', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ code: code })
+    });
+    var data = await res.json().catch(function(){ return {}; });
+    if (res.ok && data.ok) {
+      msgEl.textContent = 'Berhasil, membuka board…'; msgEl.className = 'msg ok';
+      location.href = '/';
+      return;
+    }
+    if (res.status === 503 && data.error === 'setup_required') { location.href = '/setup'; return; }
+    if (res.status === 429) fail('Terlalu banyak percobaan. Coba lagi dalam ' + (data.retry_after || 60) + ' detik.');
+    else if (res.status === 503) fail(data.message || 'Board belum dikonfigurasi.');
+    else fail('Kode salah atau sudah kedaluwarsa. Coba kode berikutnya.');
+  } catch (_) {
+    fail('Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.');
+  }
+  busy = false;
+}
+var winBar = document.getElementById('winBar');
+function tick(){
+  var remain = 30000 - (Date.now() % 30000);
+  winBar.style.transform = 'scaleX(' + (remain / 30000) + ')';
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+fetch('/api/setup').then(function(r){ return r.json(); }).then(function(d){
+  if (d.version) document.getElementById('ver').textContent = 'v' + d.version;
+  if (d.mode === 'setup') location.href = '/setup';
+  if (d.mode === 'closed') fail('Board belum dikonfigurasi: TOTP_SECRET belum diset.');
+  if (d.mode === 'open') location.href = '/';
+}).catch(function(){});
+render();
+</script></body></html>

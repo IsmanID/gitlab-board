@@ -1,0 +1,11 @@
+{
+  "regions": ["sin1"],
+  "functions": {
+    "api/*.js": { "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/report", "destination": "/report.html" },
+    { "source": "/login", "destination": "/login.html" },
+    { "source": "/setup", "destination": "/setup.html" }
+  ]
+}

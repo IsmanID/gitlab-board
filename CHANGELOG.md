@@ -4,6 +4,36 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.4.0-alpha.1 — 2026-12-29
+
+Target deploy kedua: Vercel, plus autentikasi TOTP.
+
+- Refactor satu codebase dua target: logika inti ke `lib/core.js`,
+  handler API bersama ke `lib/handlers.js`, frontend tertanam
+  diekstrak ke `public/index.html` + `public/report.html`.
+  `server.js` (Docker) sekarang ramping: statis + API + gerbang auth.
+- Vercel Functions `api/board.js`, `api/report.js`, `api/login.js`,
+  `api/logout.js`, `api/setup.js` + `middleware.js` (Edge) +
+  `vercel.json` (region sin1, maxDuration 60, rewrite /report,
+  /login, /setup). Response API membawa
+  `Cache-Control: s-maxage=45, stale-while-revalidate=120`.
+- Login TOTP (RFC 6238, SHA-1, 30 detik, window ±1) dengan pad angka
+  di `public/login.html`: titik digit, shake saat salah, keyboard
+  fisik, bar sisa jendela kode. Sesi cookie httpOnly HMAC 7 hari,
+  tombol Keluar di navbar, API 401 tanpa sesi valid.
+- Setup awal di `public/setup.html`: generate secret, QR otpauth
+  di-generate lokal di browser (`public/qr.js`, encoder QR byte-mode
+  ECC-M tertanam, tanpa CDN/API pihak ketiga), kunci manual,
+  konfirmasi kode pertama. Di Vercel secret final disimpan user ke
+  env `TOTP_SECRET` lalu redeploy (filesystem ephemeral); di Docker
+  tersimpan ke volume `data/totp.json`. Setup hanya aktif saat
+  `ALLOW_SETUP=1` atau Docker lokal tanpa secret; selain itu
+  fail-closed 503, tidak pernah terbuka tanpa auth.
+- Rate limit percobaan kode: delay progresif + kunci 5 menit setelah
+  5 gagal per IP (in-memory per instance di serverless).
+- Dockerfile menyalin `lib/` + `public/`; compose menambah volume
+  data untuk secret setup. Port host tetap 14080.
+
 ## v0.3.0-alpha.2 — 2026-12-29
 
 Perbaikan dari temuan live v0.3.0-alpha.1:

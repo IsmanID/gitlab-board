@@ -1,5 +1,6 @@
 # gitlab-board — stack Portainer dari repository Git
-# Repo berisi: server.js, Dockerfile, docker-compose.yml (file ini)
+# Repo berisi: server.js, lib/, public/, api/, middleware.js,
+#              Dockerfile, docker-compose.yml (file ini), vercel.json
 #
 # Di Portainer: Stacks -> Add stack -> pilih "Repository"
 #   Repository URL : https://github.com/<user>/gitlab-board
@@ -9,9 +10,11 @@
 # Environment variables di Portainer:
 #   GITLAB_API_TOKEN   PAT GitLab scope read_api
 #   GITLAB_GROUP_ID    opsional, id grup pentacode (kosong = semua project membership)
-# Buka http://localhost:14080
-# Catatan: dashboard tanpa login — port di-bind 127.0.0.1, jangan dibuka
-# ke publik tanpa reverse proxy + auth.
+#   TOTP_SECRET        opsional; kalau kosong, setup awal di /setup dan
+#                      secret disimpan ke volume data di bawah
+# Buka http://localhost:14080 (pertama kali diarahkan ke /setup)
+# Login pakai kode TOTP authenticator. Port tetap di-bind 127.0.0.1;
+# jangan dibuka ke publik tanpa reverse proxy HTTPS.
 services:
   gitlab-board:
     build: .
@@ -24,4 +27,10 @@ services:
       GITLAB_BASE_URL: "https://git.pentacode.id"
       GITLAB_API_TOKEN: "${GITLAB_API_TOKEN}"
       GITLAB_GROUP_ID: "${GITLAB_GROUP_ID:-}"
+      TOTP_SECRET: "${TOTP_SECRET:-}"
       CACHE_TTL_SECONDS: "45"
+    volumes:
+      - gitlab-board-data:/app/data
+
+volumes:
+  gitlab-board-data:

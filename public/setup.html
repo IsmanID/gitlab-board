@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup awal — GitLab Board</title>
+<style>
+  :root{--bg:#f5f6f8;--surface:#fff;--ink:#14181f;--muted:#5b6572;--faint:#8b95a3;
+    --border:#e3e7ec;--accent:#3346d3;--accent-soft:#e9ecfc;--fail:#d92d20;--ok:#147a3d;
+    --shadow-lg:0 12px 28px rgba(16,24,40,.12),0 4px 8px rgba(16,24,40,.06);
+    --ease-out:cubic-bezier(.2,0,0,1);--ease-spring:cubic-bezier(.34,1.4,.64,1)}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--bg);
+    color:var(--ink);padding:20px;
+    font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+    box-shadow:var(--shadow-lg);padding:32px 28px;width:min(420px,100%);text-align:center;
+    animation:rise .45s var(--ease-out) both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+  .logo{width:44px;height:44px;border-radius:12px;background:var(--ink);color:#fff;margin:0 auto 14px;
+    display:grid;place-items:center;font-weight:700;font-size:21px;box-shadow:inset 0 -4px 0 var(--accent)}
+  h1{font-size:19px;margin:0;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+  ol.steps{text-align:left;color:var(--muted);font-size:13.5px;margin:18px 0 0;padding-left:20px}
+  ol.steps li{margin:5px 0}
+  .qrwrap{margin:20px auto 6px;width:232px;height:232px;display:grid;place-items:center;
+    border:1px solid var(--border);border-radius:14px;background:#fff}
+  canvas{image-rendering:pixelated}
+  .secret{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;letter-spacing:.08em;
+    background:var(--bg);border:1px dashed var(--border);border-radius:10px;padding:10px 12px;
+    margin:12px 0 4px;word-break:break-all;user-select:all}
+  .btn{border:1px solid var(--border);background:var(--surface);border-radius:10px;
+    padding:9px 16px;min-height:42px;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--ink);
+    transition:background .15s,transform .12s var(--ease-out)}
+  .btn:hover{background:var(--accent-soft)}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .dots{display:flex;gap:12px;justify-content:center;margin:22px 0 6px}
+  .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);
+    transition:background .18s,border-color .18s,transform .18s var(--ease-spring)}
+  .dot.on{background:var(--accent);border-color:var(--accent);transform:scale(1.15)}
+  .dots.shake{animation:shake .4s var(--ease-out)}
+  @keyframes shake{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}
+    70%{transform:translateX(-4px)}90%{transform:translateX(2px)}}
+  .msg{min-height:22px;font-size:13.5px;color:var(--fail);margin:4px 0 10px}
+  .msg.ok{color:var(--ok)}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .key{height:56px;border:1px solid var(--border);background:var(--surface);border-radius:14px;
+    font-size:20px;font-weight:600;cursor:pointer;color:var(--ink);
+    transition:background .15s,transform .12s var(--ease-out),border-color .15s;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .key:hover{background:var(--accent-soft);border-color:var(--accent)}
+  .key:active{transform:scale(.94)}
+  .key.ghost{border-color:transparent;background:transparent}
+  .key:disabled{opacity:.45;cursor:default;transform:none}
+  .envbox{text-align:left;background:#fff8ec;border:1px solid #f2d9ae;color:#7a4a06;
+    border-radius:12px;padding:14px 16px;font-size:13.5px;margin-top:16px}
+  .envbox code{font-family:ui-monospace,Menlo,monospace;background:#fff;border:1px solid #f2d9ae;
+    border-radius:6px;padding:1px 6px;word-break:break-all}
+  .ver{color:var(--faint);font-size:12px;margin-top:16px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style></head><body>
+<main class="card">
+  <div class="logo" aria-hidden="true">G</div>
+  <h1>Setup awal GitLab Board</h1>
+  <div id="content"><p class="sub">Memuat…</p></div>
+  <p class="ver" id="ver"></p>
+</main>
+<script src="/qr.js"></script>
+<script>
+var content = document.getElementById('content');
+var secret = '', code = '', busy = false, persistLocal = false;
+
+function el(html){ content.innerHTML = html; }
+function grouped(s){ return s.replace(/(.{4})/g, '$1 ').trim(); }
+
+async function init(){
+  var d;
+  try { d = await (await fetch('/api/setup')).json(); }
+  catch (_) { el('<p class="sub">Tidak bisa menghubungi server.</p>'); return; }
+  if (d.version) document.getElementById('ver').textContent = 'v' + d.version;
+  if (d.mode === 'configured') {
+    el('<p class="sub">Setup sudah selesai dan nonaktif. ' +
+       '<a href="/login">Masuk dengan kode authenticator</a>.</p>');
+    return;
+  }
+  if (d.mode === 'closed') {
+    el('<p class="sub">Setup tidak aktif. Nyalakan env <b>ALLOW_SETUP=1</b> ' +
+       'di Vercel lalu redeploy untuk setup awal.</p>');
+    return;
+  }
+  if (d.mode === 'open') { location.href = '/'; return; }
+  persistLocal = !!d.persist_local;
+  generate();
+}
+
+async function generate(){
+  el('<p class="sub">Menyiapkan secret…</p>');
+  var res = await fetch('/api/setup', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'generate' })
+  });
+  var d = await res.json().catch(function(){ return {}; });
+  if (!res.ok) { el('<p class="sub">' + (d.message || 'Gagal membuat secret.') + '</p>'); return; }
+  secret = d.secret;
+  el(
+    '<p class="sub">Hubungkan aplikasi authenticator kamu (Google Authenticator, ' +
+    'Authy, 1Password, dsb.) supaya cuma kamu yang bisa membuka board ini.</p>' +
+    '<ol class="steps">' +
+    '<li>Scan QR ini dengan aplikasi authenticator.</li>' +
+    '<li>Atau masukkan kunci manual di bawah ini.</li>' +
+    '<li>Ketik kode 6 digit pertama dari aplikasi untuk konfirmasi.</li></ol>' +
+    '<div class="qrwrap"><canvas id="qr" width="216" height="216" aria-label="QR code setup authenticator"></canvas></div>' +
+    '<div class="secret" id="secretText">' + grouped(secret) + '</div>' +
+    '<button class="btn" id="copyBtn" type="button">Salin kunci</button> ' +
+    '<button class="btn" id="regenBtn" type="button">Buat ulang</button>' +
+    '<div class="dots" id="dots"><span class="dot"></span><span class="dot"></span>' +
+    '<span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>' +
+    '<p class="msg" id="msg" role="alert"></p>' +
+    '<div class="pad" id="pad"></div>'
+  );
+  drawQr(d.otpauth_url);
+  buildPad();
+  document.getElementById('copyBtn').addEventListener('click', function(){
+    navigator.clipboard && navigator.clipboard.writeText(secret);
+    this.textContent = 'Tersalin';
+    var b = this; setTimeout(function(){ b.textContent = 'Salin kunci'; }, 1600);
+  });
+  document.getElementById('regenBtn').addEventListener('click', generate);
+}
+
+function drawQr(text){
+  var m = QRCode.matrix(text);
+  var canvas = document.getElementById('qr');
+  var quiet = 4, modules = m.length + quiet * 2;
+  var scale = Math.floor(216 / modules);
+  var size = scale * modules;
+  canvas.width = size; canvas.height = size;
+  canvas.style.width = size + 'px'; canvas.style.height = size + 'px';
+  var ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#14181f';
+  for (var y = 0; y < m.length; y++) for (var x = 0; x < m.length; x++) {
+    if (m[y][x]) ctx.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+  }
+}
+
+function buildPad(){
+  code = '';
+  var pad = document.getElementById('pad');
+  ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(function(k){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'key' + (k === '' ? ' ghost' : '');
+    b.textContent = k;
+    if (k === '') b.disabled = true;
+    b.addEventListener('click', function(){ press(k); });
+    pad.appendChild(b);
+  });
+  render();
+}
+function render(){
+  var dots = document.getElementById('dots');
+  if (!dots) return;
+  for (var i = 0; i < 6; i++) dots.children[i].classList.toggle('on', i < code.length);
+}
+function press(k){
+  if (busy) return;
+  var msg = document.getElementById('msg');
+  if (msg) { msg.textContent = ''; msg.className = 'msg'; }
+  if (k === '⌫') code = code.slice(0, -1);
+  else if (/^\d$/.test(k) && code.length < 6) code += k;
+  render();
+  if (code.length === 6) confirm();
+}
+document.addEventListener('keydown', function(e){
+  if (!document.getElementById('pad')) return;
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('⌫');
+});
+function fail(text){
+  var msg = document.getElementById('msg');
+  var dots = document.getElementById('dots');
+  if (msg) msg.textContent = text;
+  if (dots) { dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake'); }
+  code = ''; render();
+}
+async function confirm(){
+  busy = true;
+  try {
+    var res = await fetch('/api/setup', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ action: 'confirm', secret: secret, code: code })
+    });
+    var d = await res.json().catch(function(){ return {}; });
+    if (res.ok && d.ok && d.persisted) {
+      el('<p class="sub" style="color:var(--ok);font-weight:600">Setup selesai. ' +
+         'Membuka board…</p>');
+      setTimeout(function(){ location.href = '/'; }, 700);
+      return;
+    }
+    if (res.ok && d.ok && !d.persisted) {
+      el('<p class="sub" style="color:var(--ok);font-weight:600">Kode valid — authenticator terhubung.</p>' +
+        '<div class="envbox">Satu langkah terakhir di Vercel:<ol style="margin:8px 0;padding-left:18px">' +
+        '<li>Simpan secret ini sebagai env <code>TOTP_SECRET</code>:<br><code>' + secret + '</code></li>' +
+        '<li>Hapus / matikan env <code>ALLOW_SETUP</code>.</li>' +
+        '<li>Redeploy, lalu masuk lewat halaman login.</li></ol>' +
+        'Secret ini tidak disimpan di server sebelum kamu memasukkannya ke env.</div>');
+      return;
+    }
+    if (res.status === 429) fail('Terlalu banyak percobaan. Coba lagi dalam ' + (d.retry_after || 60) + ' detik.');
+    else fail(d.message || 'Kode tidak cocok. Pastikan jam HP akurat, lalu coba kode berikutnya.');
+  } catch (_) {
+    fail('Tidak bisa menghubungi server.');
+  }
+  busy = false;
+}
+init();
+</script></body></html>
