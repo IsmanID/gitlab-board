@@ -1,0 +1,27 @@
+# gitlab-board — stack Portainer dari repository Git
+# Repo berisi: server.js, Dockerfile, docker-compose.yml (file ini)
+#
+# Di Portainer: Stacks -> Add stack -> pilih "Repository"
+#   Repository URL : https://github.com/<user>/gitlab-board
+#   Reference      : refs/heads/main
+#   Compose path   : docker-compose.yml
+#   Authentication : nyalakan kalau repo private (username + PAT GitHub)
+# Environment variables di Portainer:
+#   GITLAB_API_TOKEN   PAT GitLab scope read_api
+#   GITLAB_GROUP_ID    opsional, id grup pentacode (kosong = semua project membership)
+# Buka http://localhost:14080
+# Catatan: dashboard tanpa login — port di-bind 127.0.0.1, jangan dibuka
+# ke publik tanpa reverse proxy + auth.
+services:
+  gitlab-board:
+    build: .
+    image: gitlab-board:latest
+    container_name: gitlab-board
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:14080:8080"
+    environment:
+      GITLAB_BASE_URL: "https://git.pentacode.id"
+      GITLAB_API_TOKEN: "${GITLAB_API_TOKEN}"
+      GITLAB_GROUP_ID: "${GITLAB_GROUP_ID:-}"
+      CACHE_TTL_SECONDS: "45"
