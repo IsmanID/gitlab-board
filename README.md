@@ -31,17 +31,22 @@ dibombardir.
   konfirmasi kode pertama.
 - Percobaan kode dibatasi: delay progresif + kunci 5 menit setelah
   5 kali gagal per IP. Dengan KV store batas ini persisten global;
-  tanpa KV sifatnya in-memory per instance serverless (best-effort).
+  dengan Blob sifatnya best-effort (read-modify-write, tidak atomik);
+  tanpa keduanya in-memory per instance serverless.
 - **Auto-close**: begitu pairing pertama berhasil, secret disimpan
-  permanen (KV di Vercel, file volume di Docker) dan setup tertutup
-  selamanya — meskipun `ALLOW_SETUP` masih `1`, efektifnya 0. Tidak
-  ada ritual copy secret ke env dan tidak perlu redeploy lagi.
-  Urutan resolusi secret: env `TOTP_SECRET` → KV `gb:totp_secret` →
-  file `data/totp.json`.
+  permanen (KV atau Blob private di Vercel, file volume di Docker)
+  dan setup tertutup selamanya — meskipun `ALLOW_SETUP` masih `1`,
+  efektifnya 0. Tidak ada ritual copy secret ke env dan tidak perlu
+  redeploy lagi. Urutan resolusi secret: env `TOTP_SECRET` → KV
+  `gb:totp_secret` → Blob private `gitlab-board/state.json` → file
+  `data/totp.json`. Secret hanya disimpan di blob mode **private**
+  (butuh token untuk membaca), tidak pernah di blob public.
 - Reset kalau authenticator hilang: hapus key `gb:totp_secret` +
-  `gb:setup_closed` di KV (atau hapus `TOTP_SECRET` dari env, atau
-  hapus file `data/totp.json` di Docker), nyalakan `ALLOW_SETUP=1`,
-  redeploy sekali, pairing ulang — setelah itu auto-close lagi.
+  `gb:setup_closed` di KV, atau hapus blob
+  `gitlab-board/state.json` di Blob store (atau hapus `TOTP_SECRET`
+  dari env, atau hapus file `data/totp.json` di Docker), nyalakan
+  `ALLOW_SETUP=1`, redeploy sekali, pairing ulang — setelah itu
+  auto-close lagi.
 
 ## Jalanin via Portainer (stack dari repository)
 
@@ -87,24 +92,28 @@ target Production):
 | `GITLAB_BASE_URL` | `https://git.pentacode.id` |
 | `GITLAB_API_TOKEN` | PAT GitLab scope `read_api` |
 | `GITLAB_GROUP_ID` | opsional, id grup |
-| `KV_REST_API_URL` + `KV_REST_API_TOKEN` | dari KV store (lihat di bawah), terpasang otomatis saat store di-connect |
+| `BLOB_READ_WRITE_TOKEN` | dari Blob store **private** yang di-connect ke project, terpasang otomatis (atau `BLOB_STORE_ID` + OIDC) |
+| `KV_REST_API_URL` + `KV_REST_API_TOKEN` | alternatif: dari KV store, terpasang otomatis saat store di-connect |
 | `ALLOW_SETUP` | `1` untuk membuka pairing awal; setelah pairing berhasil setup auto-close, nilai ini tidak berpengaruh lagi |
-| `TOTP_SECRET` | opsional, hanya fallback lama tanpa KV |
+| `TOTP_SECRET` | opsional, hanya fallback lama tanpa KV/Blob |
 | `BOARD_SECRET` | opsional, kunci tanda tangan sesi |
 
-Setup awal di Vercel dengan KV (sekali pairing, langsung auto-close):
+Setup awal di Vercel dengan Blob private (sekali pairing, langsung
+auto-close):
 
-1. Buat KV store: dashboard Vercel → project gitlab-board →
-   **Storage** → Create Database → **Upstash Redis (KV)** → connect
-   ke project ini. Env `KV_REST_API_URL`/`KV_REST_API_TOKEN`
-   terpasang otomatis.
+1. Buat Blob store **private** dan connect ke project (dashboard
+   Vercel → project gitlab-board → **Storage** → Create Database →
+   **Blob** → access **Private**), atau lewat API/tool. Env
+   `BLOB_READ_WRITE_TOKEN` terpasang otomatis. Alternatifnya KV
+   store Upstash Redis seperti sebelumnya.
 2. Set env di atas dengan `ALLOW_SETUP=1`, lalu deploy.
 3. Buka `https://<project>.vercel.app/setup`, scan QR dengan aplikasi
    authenticator, konfirmasi kode pertama. **Selesai** — secret masuk
-   KV, setup tertutup otomatis permanen, kamu langsung masuk board.
-   Tidak ada copy secret ke env, tidak ada redeploy susulan.
+   blob private `gitlab-board/state.json`, setup tertutup otomatis
+   permanen, kamu langsung masuk board. Tidak ada copy secret ke env,
+   tidak ada redeploy susulan.
 
-Tanpa KV, alur lama tetap berlaku sebagai fallback: setelah konfirmasi
+Tanpa KV/Blob, alur lama tetap berlaku sebagai fallback: setelah konfirmasi
 kode, halaman setup menampilkan secret untuk disimpan sebagai env
 `TOTP_SECRET`, lalu hapus `ALLOW_SETUP` dan redeploy.
 

@@ -1,6 +1,6 @@
 {
   "name": "gitlab-board",
-  "version": "0.5.0-alpha.1",
+  "version": "0.6.0-alpha.1",
   "private": true,
   "description": "Papan monitoring GitLab: pipeline+job live, siapa terakhir commit, report aktivitas. Target Docker/Portainer dan Vercel.",
   "scripts": {

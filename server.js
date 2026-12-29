@@ -70,7 +70,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Gerbang halaman (API sudah menjaga dirinya sendiri di handlers).
-    const state = await auth.authStateAsync();
+    const state = await auth.authStateAsync(req);
     const isAuthPage = pathname === '/login' || pathname === '/setup' || pathname === '/qr.js';
     if (!isAuthPage) {
       if (state.mode === 'setup') {
@@ -102,5 +102,5 @@ server.listen(PORT, async () => {
   const state = await auth.authStateAsync();
   console.log(`gitlab-board v${core.APP_VERSION} jalan di :${PORT} ` +
     `(mock=${core.MOCK}, auth=${state.mode}` +
-    `${state.source ? '/' + state.source : ''}, kv=${state.kv})`);
+    `${state.source ? '/' + state.source : ''}, kv=${state.kv}, blob=${state.blob})`);
 });

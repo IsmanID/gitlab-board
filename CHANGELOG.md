@@ -4,6 +4,29 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.6.0-alpha.1 — 2026-12-29
+
+Penyimpanan state auth di Vercel Blob PRIVATE (alternatif KV, tanpa
+langkah dashboard membuat KV store).
+
+- `lib/blob.js`: klien Vercel Blob REST via fetch bawaan, tanpa
+  dependency, mengikuti protokol SDK resmi. State satu blob private
+  `gitlab-board/state.json` {totp_secret, setup_closed, pending, rate};
+  tulis `x-vercel-blob-access: private` + cacheControlMaxAge 0, baca
+  `?cache=0` bypass CDN. Kredensial OIDC (`BLOB_STORE_ID` + token
+  request/env) atau `BLOB_READ_WRITE_TOKEN`. Secret tidak pernah
+  disimpan di blob public.
+- Resolusi secret: env `TOTP_SECRET` → KV → Blob → file Docker.
+  Pairing berhasil menulis secret + `setup_closed` ke Blob: setup
+  auto-close permanen meskipun `ALLOW_SETUP` masih `1`, tanpa copy
+  env/redeploy. Pending secret setup di state Blob (expiry 10 menit).
+  Middleware Edge membaca state Blob (cache secret 30 detik, null
+  tidak di-cache).
+- Rate limit via state Blob best-effort (read-modify-write, tidak
+  atomik seperti KV) + in-memory.
+- Reset: hapus blob `gitlab-board/state.json`, nyalakan
+  `ALLOW_SETUP=1`, pairing ulang.
+
 ## v0.5.0-alpha.1 — 2026-12-29
 
 Setup authenticator auto-close: sekali pairing, selesai selamanya.
