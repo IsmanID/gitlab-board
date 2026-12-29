@@ -2,10 +2,12 @@
 
 Papan monitoring GitLab self-hosted, satu layar:
 
-- Status pipeline terakhir + tiap job per project (live)
+- Status pipeline terakhir + tiap job per project (live), tab per grup,
+  filter multi-status, dan CTA browse/download artifact per job
 - Siapa terakhir commit, kapan, dan pesan commit-nya
-- Report aktivitas 7/30 hari: kontributor teraktif, success rate pipeline,
-  project basi (>14 hari tanpa aktivitas)
+- Report aktivitas grafik per hari/minggu/bulan: commit dan pipeline
+  sukses vs gagal, kontributor teraktif, success rate, project basi
+  (>14 hari tanpa aktivitas)
 
 Satu file Node.js tanpa dependency (`server.js`), data dari GitLab API
 dengan cache server-side 45 detik biar instance GitLab nggak dibombardir.

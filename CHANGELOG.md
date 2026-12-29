@@ -4,6 +4,26 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.2.0-alpha.1 — 2026-12-29
+
+- Tab grup kayak larscom: "Semua" + tab per grup (dari namespace
+  project), lengkap dengan jumlah project per tab.
+- Filter multi-status pipeline (sukses/gagal/running/pending/
+  canceled/skipped) berupa chips yang bisa dipilih lebih dari satu,
+  bekerja bersamaan dengan tab grup (AND), ada tombol reset dan
+  hitungan "menampilkan x dari y project" + empty state.
+- CTA artifact per job: job yang punya artifacts_file menampilkan
+  nama file, ukuran, link Browse dan Download artifact.
+- UI/UX dirombak: top bar sticky dengan ringkasan (total project,
+  pipeline gagal, running), toolbar tab+filter, kartu project lebih
+  rapi (badge status, daftar job per stage + durasi, avatar inisial
+  committer), nyaman di mobile, hormati prefers-reduced-motion.
+- Report aktivitas jadi grafik per Hari (14 hari) / Minggu
+  (12 minggu) / Bulan (12 bulan): batang commit dan pipeline
+  sukses vs gagal (SVG sendiri, bucket zona WIB), menggantikan
+  filter 7/30 hari. Top committers, success rate, dan project basi
+  tetap ada. Endpoint: /api/report?by=day|week|month.
+
 ## v0.1.0-alpha.1 — 2026-12-29
 
 Rilis pertama.
