@@ -4,6 +4,28 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.3.0-alpha.1 — 2026-12-29
+
+- UI dirombak lebih kece: navbar dengan navigasi Board | Report
+  (thumb geser), strip KPI count-up (total/sukses/gagal/running/MR),
+  kartu beraksen status + hover lift, tab grup dengan garis indikator
+  geser, tipografi & shadow lebih presisi. Tanpa gradien/glass.
+- Animasi penuh tapi smooth: kartu masuk stagger, transisi filter/tab,
+  angka count-up, grafik batang tumbuh stagger, pulse running.
+  Hanya transform/opacity; polling 60 detik update data di tempat
+  (diff per kartu, flash halus saat berubah) tanpa flicker/scroll lompat.
+  prefers-reduced-motion dihormati.
+- Pilihan tampilan Grid (default) / Tabel, tersimpan di localStorage.
+  Tabel: Project, Status, Pipeline, Jobs (+link artifact), Commit
+  terakhir, MR, Aktivitas. Filter grup + status berlaku di keduanya.
+- Report aktivitas pindah ke halaman /report (bisa dibuka langsung,
+  back button bekerja), navigasi dari navbar.
+- Loading state: skeleton kartu & grafik saat muat pertama, progress
+  bar + indikator refresh saat polling.
+- Offline/error state: banner "menampilkan data terakhir pukul HH:MM"
+  + tombol Coba lagi, data terakhir tetap tampil; muat pertama gagal
+  total menampilkan error state penuh; online kembali = refresh otomatis.
+
 ## v0.2.0-alpha.1 — 2026-12-29
 
 - Tab grup kayak larscom: "Semua" + tab per grup (dari namespace
