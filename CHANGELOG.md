@@ -4,6 +4,30 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.5.0-alpha.1 — 2026-12-29
+
+Setup authenticator auto-close: sekali pairing, selesai selamanya.
+
+- `lib/kv.js`: klien Upstash Redis REST (Vercel KV) via fetch bawaan,
+  tanpa dependency. Env `KV_REST_API_URL`/`KV_REST_API_TOKEN` atau
+  `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`.
+- Resolusi secret TOTP berurutan: env `TOTP_SECRET` → KV
+  `gb:totp_secret` → file `data/totp.json` (Docker). Setup hanya
+  terbuka bila belum ada secret di mana pun dan (`ALLOW_SETUP=1` atau
+  Docker lokal) dan `gb:setup_closed` belum terpasang.
+- Pairing berhasil menulis secret ke KV + `gb:setup_closed=1`:
+  setup tertutup permanen meskipun `ALLOW_SETUP` masih `1`
+  (efektif 0), tanpa copy secret ke env dan tanpa redeploy susulan.
+  Secret pending setup juga disimpan di KV (expiry 10 menit) supaya
+  confirm hanya menerima secret buatan server. Middleware Edge
+  membaca secret dari KV dengan cache 30 detik.
+- Rate limit percobaan kode persisten via KV (counter per IP,
+  jendela 5 menit, kunci setelah 5 gagal), fallback in-memory.
+- Fallback lama tetap jalan: Vercel tanpa KV memakai instruksi env
+  `TOTP_SECRET`; Docker menyimpan ke volume seperti sebelumnya.
+- Reset: hapus key `gb:totp_secret` + `gb:setup_closed` di KV,
+  nyalakan `ALLOW_SETUP=1`, pairing ulang.
+
 ## v0.4.0-alpha.1 — 2026-12-29
 
 Target deploy kedua: Vercel, plus autentikasi TOTP.

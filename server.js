@@ -70,7 +70,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Gerbang halaman (API sudah menjaga dirinya sendiri di handlers).
-    const state = auth.authState();
+    const state = await auth.authStateAsync();
     const isAuthPage = pathname === '/login' || pathname === '/setup' || pathname === '/qr.js';
     if (!isAuthPage) {
       if (state.mode === 'setup') {
@@ -79,8 +79,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (state.mode === 'closed') {
         res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
-        return res.end('GitLab Board belum dikonfigurasi. Set env TOTP_SECRET, ' +
-          'atau nyalakan ALLOW_SETUP=1 untuk setup awal.');
+        return res.end('GitLab Board belum dikonfigurasi. Nyalakan ALLOW_SETUP=1 ' +
+          'untuk pairing authenticator sekali di /setup.');
       }
       if (state.mode === 'configured' && !auth.hasValidSession(req, state.secret)) {
         res.writeHead(307, { Location: '/login' });
@@ -98,8 +98,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  const state = auth.authState();
+server.listen(PORT, async () => {
+  const state = await auth.authStateAsync();
   console.log(`gitlab-board v${core.APP_VERSION} jalan di :${PORT} ` +
-    `(mock=${core.MOCK}, auth=${state.mode})`);
+    `(mock=${core.MOCK}, auth=${state.mode}` +
+    `${state.source ? '/' + state.source : ''}, kv=${state.kv})`);
 });

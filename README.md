@@ -30,11 +30,18 @@ dibombardir.
   pernah dikirim ke layanan QR pihak ketiga) + kunci manual, lalu
   konfirmasi kode pertama.
 - Percobaan kode dibatasi: delay progresif + kunci 5 menit setelah
-  5 kali gagal per IP. Di Vercel batas ini in-memory per instance
-  serverless, jadi sifatnya best-effort, bukan jaminan global.
-- Reset kalau authenticator hilang: hapus/ganti `TOTP_SECRET`
-  (Vercel) atau hapus file `data/totp.json` (Docker), nyalakan
-  `ALLOW_SETUP=1`, redeploy, ulangi setup, matikan lagi `ALLOW_SETUP`.
+  5 kali gagal per IP. Dengan KV store batas ini persisten global;
+  tanpa KV sifatnya in-memory per instance serverless (best-effort).
+- **Auto-close**: begitu pairing pertama berhasil, secret disimpan
+  permanen (KV di Vercel, file volume di Docker) dan setup tertutup
+  selamanya — meskipun `ALLOW_SETUP` masih `1`, efektifnya 0. Tidak
+  ada ritual copy secret ke env dan tidak perlu redeploy lagi.
+  Urutan resolusi secret: env `TOTP_SECRET` → KV `gb:totp_secret` →
+  file `data/totp.json`.
+- Reset kalau authenticator hilang: hapus key `gb:totp_secret` +
+  `gb:setup_closed` di KV (atau hapus `TOTP_SECRET` dari env, atau
+  hapus file `data/totp.json` di Docker), nyalakan `ALLOW_SETUP=1`,
+  redeploy sekali, pairing ulang — setelah itu auto-close lagi.
 
 ## Jalanin via Portainer (stack dari repository)
 
@@ -80,24 +87,32 @@ target Production):
 | `GITLAB_BASE_URL` | `https://git.pentacode.id` |
 | `GITLAB_API_TOKEN` | PAT GitLab scope `read_api` |
 | `GITLAB_GROUP_ID` | opsional, id grup |
-| `ALLOW_SETUP` | `1` hanya saat setup awal, hapus setelahnya |
-| `TOTP_SECRET` | secret dari setup awal (lihat di bawah) |
+| `KV_REST_API_URL` + `KV_REST_API_TOKEN` | dari KV store (lihat di bawah), terpasang otomatis saat store di-connect |
+| `ALLOW_SETUP` | `1` untuk membuka pairing awal; setelah pairing berhasil setup auto-close, nilai ini tidak berpengaruh lagi |
+| `TOTP_SECRET` | opsional, hanya fallback lama tanpa KV |
 | `BOARD_SECRET` | opsional, kunci tanda tangan sesi |
 
-Setup awal di Vercel (filesystem-nya ephemeral, secret final tinggal
-di env):
+Setup awal di Vercel dengan KV (sekali pairing, langsung auto-close):
 
-1. Set env di atas dengan `ALLOW_SETUP=1`, **tanpa** `TOTP_SECRET`
-   dulu, lalu `vercel --prod`.
-2. Buka `https://<project>.vercel.app/setup`, scan QR dengan aplikasi
-   authenticator, konfirmasi kode pertama.
-3. Simpan secret yang ditampilkan sebagai env `TOTP_SECRET`, hapus
-   `ALLOW_SETUP`, lalu `vercel --prod` lagi.
-4. Setelah itu `/setup` nonaktif permanen dan login TOTP aktif.
+1. Buat KV store: dashboard Vercel → project gitlab-board →
+   **Storage** → Create Database → **Upstash Redis (KV)** → connect
+   ke project ini. Env `KV_REST_API_URL`/`KV_REST_API_TOKEN`
+   terpasang otomatis.
+2. Set env di atas dengan `ALLOW_SETUP=1`, lalu deploy.
+3. Buka `https://<project>.vercel.app/setup`, scan QR dengan aplikasi
+   authenticator, konfirmasi kode pertama. **Selesai** — secret masuk
+   KV, setup tertutup otomatis permanen, kamu langsung masuk board.
+   Tidak ada copy secret ke env, tidak ada redeploy susulan.
 
-Tanpa `TOTP_SECRET` dan tanpa `ALLOW_SETUP`, board **fail-closed**
-(503) — tidak pernah terbuka tanpa auth. Jangan matikan mekanisme ini:
-URL Vercel itu publik, isinya data project kantor.
+Tanpa KV, alur lama tetap berlaku sebagai fallback: setelah konfirmasi
+kode, halaman setup menampilkan secret untuk disimpan sebagai env
+`TOTP_SECRET`, lalu hapus `ALLOW_SETUP` dan redeploy.
+
+Tanpa secret di mana pun dan tanpa `ALLOW_SETUP`, board
+**fail-closed** (503) — tidak pernah terbuka tanpa auth. Jangan
+matikan mekanisme ini: URL Vercel itu publik, isinya data project
+kantor. Selama `ALLOW_SETUP=1` dan belum pairing, halaman `/setup`
+terbuka publik — pairing segera setelah deploy, jangan dibiarkan.
 
 Region function diset `sin1` dan `maxDuration` 60 detik di
 `vercel.json`.

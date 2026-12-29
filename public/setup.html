@@ -69,7 +69,7 @@
 <script src="/qr.js"></script>
 <script>
 var content = document.getElementById('content');
-var secret = '', code = '', busy = false, persistLocal = false;
+var secret = '', code = '', busy = false, persistLocal = false, persistMode = 'env';
 
 function el(html){ content.innerHTML = html; }
 function grouped(s){ return s.replace(/(.{4})/g, '$1 ').trim(); }
@@ -80,7 +80,7 @@ async function init(){
   catch (_) { el('<p class="sub">Tidak bisa menghubungi server.</p>'); return; }
   if (d.version) document.getElementById('ver').textContent = 'v' + d.version;
   if (d.mode === 'configured') {
-    el('<p class="sub">Setup sudah selesai dan nonaktif. ' +
+    el('<p class="sub">Setup sudah selesai dan tertutup otomatis. ' +
        '<a href="/login">Masuk dengan kode authenticator</a>.</p>');
     return;
   }
@@ -91,6 +91,7 @@ async function init(){
   }
   if (d.mode === 'open') { location.href = '/'; return; }
   persistLocal = !!d.persist_local;
+  persistMode = d.persist || (persistLocal ? 'file' : 'env');
   generate();
 }
 
@@ -193,9 +194,9 @@ async function confirm(){
     });
     var d = await res.json().catch(function(){ return {}; });
     if (res.ok && d.ok && d.persisted) {
-      el('<p class="sub" style="color:var(--ok);font-weight:600">Setup selesai. ' +
-         'Membuka board…</p>');
-      setTimeout(function(){ location.href = '/'; }, 700);
+      el('<p class="sub" style="color:var(--ok);font-weight:600">Pairing berhasil — ' +
+         'setup tertutup otomatis, tidak perlu langkah tambahan. Membuka board…</p>');
+      setTimeout(function(){ location.href = '/'; }, 900);
       return;
     }
     if (res.ok && d.ok && !d.persisted) {
