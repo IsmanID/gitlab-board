@@ -4,6 +4,31 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.4 — 2026-12-31
+
+Project yang pipeline-nya hanya jalan di branch non-utama tidak lagi
+tampil kosong, dan daftar project tidak lagi terpotong 100.
+
+- **Akar masalah vines:** project `pentacode/vines` sebenarnya ada di
+  board (membership token, tidak archived, urutan aktivitas ke-2 dari
+  15 project), tapi default branch-nya `master` sedangkan semua
+  pipeline-nya jalan di `staging` (terakhir #191 sukses, nol pipeline
+  di master). Board hanya menanyakan pipeline `ref=<default_branch>`,
+  jadi kartunya tampil tanpa pipeline/status.
+- **Fallback pipeline branch mana pun:** bila branch utama belum punya
+  pipeline, board mengambil pipeline terakhir dari branch mana pun,
+  menampilkannya apa adanya (status/jobs dari GitLab) dengan label
+  `branch <ref>` di kartu dan tabel. Project yang branch utamanya
+  sudah punya pipeline tidak berubah perilakunya. Teks kosong menjadi
+  "Belum ada pipeline." karena sekarang semua branch sudah dicek.
+- **Pagination daftar project penuh:** `listProjects()` dulu hanya
+  mengambil halaman pertama `per_page=100` — project membership/grup
+  ke-101 dan seterusnya tidak pernah tampil. Sekarang memakai
+  `glAll` cap 10 halaman (1000 project) untuk jalur grup maupun
+  membership, dedupe per id (urutan aktivitas bisa bergeser
+  antarhalaman), archived tetap disembunyikan. Cache 45 detik dan
+  pool konkurensi 4 tetap, GitLab kantor tidak dibombardir.
+
 ## v0.9.0-alpha.3 — 2026-12-30
 
 - Zip Pantawlink tertanam diperbarui ke **v0.1.2** (baris

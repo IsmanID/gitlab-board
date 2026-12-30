@@ -518,7 +518,7 @@
   <!-- ================= BOARD ================= -->
   <section class="page" id="page-board" aria-label="Board pipeline">
     <h2>Pipeline &amp; commit terakhir</h2>
-    <p class="sub">Status pipeline terakhir di branch utama tiap project, beserta job dan artifact-nya.</p>
+    <p class="sub">Status pipeline terakhir di branch utama tiap project (kalau belum ada, pipeline terakhir dari branch lain, dilabeli branch-nya), beserta job dan artifact-nya.</p>
     <div class="kpis" id="kpis"></div>
     <div class="toolbar">
       <div class="tabs" id="tabs" role="tablist" aria-label="Grup">
@@ -952,8 +952,9 @@ function cardInner(p){
     '</div>' +
     (pipe
       ? '<div class="pipe-meta">Pipeline <a href="' + esc(pipe.web_url) + '" target="_blank" rel="noopener">#' + pipe.id + '</a>' +
+        (pipe.fallback && pipe.ref ? ' · branch ' + esc(pipe.ref) : '') +
         (pipe.sha ? ' · ' + esc(pipe.sha) : '') + ' · ' + ago(pipe.created_at) + '</div>'
-      : '<div class="pipe-meta">Belum ada pipeline di branch ini.</div>') +
+      : '<div class="pipe-meta">Belum ada pipeline.</div>') +
     '</div>' +
     (jobs ? '<div class="jobs">' + jobs + '</div>' : '') +
     (c ? '<div class="commit"><span class="avatar" aria-hidden="true">' + esc(initials(c.author_name)) + '</span>' +
@@ -1051,7 +1052,9 @@ function renderTable(vis){
       '<div class="ppath">' + esc(p.path) + ' · ' + esc(p.branch) + '</div></td>' +
       '<td>' + (pipe ? '<span class="badge b-' + esc(pipe.status) + '"><span class="dot d-' + esc(pipe.status) + '"></span>' + esc(pipe.status) + '</span>' : '<span class="ago">—</span>') + '</td>' +
       '<td class="jobs-cell">' + (pipe
-        ? '<a href="' + esc(pipe.web_url) + '" target="_blank" rel="noopener">#' + pipe.id + '</a> <span class="ago">' + ago(pipe.created_at) + '</span>'
+        ? '<a href="' + esc(pipe.web_url) + '" target="_blank" rel="noopener">#' + pipe.id + '</a>' +
+          (pipe.fallback && pipe.ref ? ' <span class="ago">branch ' + esc(pipe.ref) + '</span>' : '') +
+          ' <span class="ago">' + ago(pipe.created_at) + '</span>'
         : '<span class="ago">belum ada</span>') + '</td>' +
       '<td class="jobs-cell"><span class="jobdots">' + dots + '</span>' +
         (pipe ? ' ' + jobsOk + '/' + pipe.jobs.length : '') +
