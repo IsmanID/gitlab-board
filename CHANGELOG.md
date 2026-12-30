@@ -4,6 +4,13 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.3 — 2026-12-30
+
+- Zip Pantawlink tertanam diperbarui ke **v0.1.2** (baris
+  `Contributors:` dikoreksi ke username WordPress.org `isman17`,
+  tanpa perubahan fungsional). Route `/api/pantawlink-zip` kini
+  menyajikan `pantawlink-0.1.2.zip`.
+
 ## v0.9.0-alpha.2 — 2026-12-30
 
 - Zip Pantawlink tertanam diperbarui ke **v0.1.1** (audit guidelines
