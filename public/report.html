@@ -1778,7 +1778,7 @@ function renderAgentDlg(){
   const state = agentState(site);
   $('agentTitle').textContent = 'Pantawlink — ' + site.name;
   $('agentSub').textContent = site.url +
-    ' · plugin agent v' + ((wpData.pantawlink && wpData.pantawlink.version) || '0.1.0');
+    ' · plugin agent v' + ((wpData.pantawlink && wpData.pantawlink.version) || '0.1.1');
   let status;
   if (state === 'connected') {
     status = '<b>Terhubung.</b> Terakhir terlihat ' + esc(ago(a.last_seen_at)) +
