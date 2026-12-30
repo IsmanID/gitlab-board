@@ -129,6 +129,12 @@ function cookieValue(req, name) {
 
 export default async function middleware(req) {
   const url = new URL(req.url);
+  // Route lama halaman WordPress -> Sites (sebelum gerbang auth,
+  // supaya link lama tetap mendarat benar; /sites sendiri tetap
+  // di belakang login).
+  if (url.pathname === '/wordpress') {
+    return Response.redirect(new URL('/sites', req.url), 307);
+  }
   const isApi = url.pathname.startsWith('/api/');
   const { secret, setupClosed } = await resolveSecret(req);
 

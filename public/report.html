@@ -257,13 +257,23 @@
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
   .btn.primary:hover{background:var(--accent-ink)}
 
-  /* ---------- wordpress ---------- */
+  /* ---------- sites ---------- */
   .wp-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
   .wp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
   .btn.danger:hover{border-color:var(--fail);color:var(--fail);background:var(--fail-soft)}
   .btn[disabled]{opacity:.55;cursor:wait}
+  /* form tambah/import: collapsible, default tertutup */
+  .wp-collapse{margin:16px 0 0}
+  .wp-collapse-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;
+    max-width:100%}
+  .wp-collapse-btn .chev{display:inline-block;transition:transform .25s var(--ease-out)}
+  .wp-collapse-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+  .wp-collapse-body{display:grid;grid-template-rows:0fr;opacity:0;
+    transition:grid-template-rows .32s var(--ease-out),opacity .25s var(--ease-out)}
+  .wp-collapse-body.open{grid-template-rows:1fr;opacity:1}
+  .wp-collapse-inner{overflow:hidden;min-height:0}
   .wp-forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));
-    gap:14px;margin:16px 0}
+    gap:14px;margin:14px 0 2px}
   .wp-form{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
     box-shadow:var(--shadow-sm);padding:16px;display:grid;gap:10px;align-content:start;
     animation:rise .45s var(--ease-out) both}
@@ -291,6 +301,7 @@
   .card[data-wp="up"]::before{background:var(--ok)}
   .card[data-wp="down"]::before{background:var(--fail)}
   .card[data-wp="nonwp"]::before{background:var(--skip)}
+  .card[data-wp="unknown"]::before{background:var(--pend)}
   .card.checking{opacity:.72}
   .card.checking .badge .dot{animation:pulse 1s ease-in-out infinite}
   .badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -300,6 +311,18 @@
   .badge.b-wp{background:var(--accent-soft);color:var(--accent-ink);text-transform:none;letter-spacing:0}
   .badge.b-woo{background:#f3e8fd;color:#6d28a8;text-transform:none;letter-spacing:0}
   .badge.b-nonwp{background:var(--skip-soft);color:var(--skip);text-transform:none;letter-spacing:0}
+  .badge.b-stack{background:var(--skip-soft);color:var(--ink);text-transform:none;letter-spacing:0}
+  .badge.b-unknown{background:var(--pend-soft);color:var(--pend);text-transform:none;letter-spacing:0}
+  .site-tech{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+  .site-tech b{color:var(--ink);font-weight:600}
+  .site-plugins{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+  .site-plugins b{color:var(--ink);font-weight:600}
+  .site-hist{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--faint)}
+  .site-hist i{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+  .site-hist i.down{background:var(--fail)}
+  .site-sel{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;
+    color:var(--muted);min-height:34px;cursor:pointer}
+  .site-sel input{width:17px;height:17px;accent-color:var(--accent);margin:0}
   .badge.b-ssl-ok{background:var(--ok-soft);color:var(--ok);text-transform:none;letter-spacing:0}
   .badge.b-ssl-warn{background:var(--pend-soft);color:var(--pend);text-transform:none;letter-spacing:0}
   .badge.b-ssl-danger{background:var(--fail-soft);color:var(--fail);text-transform:none;letter-spacing:0}
@@ -426,7 +449,7 @@
       <span class="nav-thumb" id="navThumb"></span>
       <a href="/" data-nav="board">Board</a>
       <a href="/report" data-nav="report">Report</a>
-      <a href="/wordpress" data-nav="wordpress">WordPress</a>
+      <a href="/sites" data-nav="sites">Sites</a>
     </nav>
     <div class="bar-right">
       <span class="refresh-dot" id="refreshDot" title="Status koneksi"></span>
@@ -501,20 +524,28 @@
       <button class="btn primary" onclick="refresh(true)">Coba lagi</button>
     </div>
   </section>
-  <!-- ================= WORDPRESS ================= -->
-  <section class="page" id="page-wordpress" aria-label="Monitoring WordPress" hidden>
+  <!-- ================= SITES ================= -->
+  <section class="page" id="page-sites" aria-label="Monitoring Sites" hidden>
     <div class="wp-head">
       <div>
-        <h2>Monitoring WordPress</h2>
-        <p class="sub">Probe eksternal Fase 1: up/down, versi WP &amp; WooCommerce bila terekspos, sisa hari SSL. Data plugin/update menyusul di Fase 2 (agent).</p>
+        <h2>Monitoring Sites</h2>
+        <p class="sub">Semua situs dalam satu papan: up/down, HTTP code, latency, sisa hari SSL, tech stack terdeteksi dari luar — dan kalau WordPress, plugin yang terekspos. Daftar plugin lengkap menyusul di Fase 2 (agent).</p>
       </div>
       <div class="wp-actions">
-        <button class="btn danger" id="wpDeleteNonWp" type="button" hidden>Hapus non-WP</button>
+        <button class="btn danger" id="wpDeleteSelected" type="button" hidden>Hapus terpilih</button>
         <button class="btn primary" id="wpCheckAll" type="button">↻ Cek ulang semua</button>
       </div>
     </div>
     <div class="kpis" id="wpKpis"></div>
     <div class="wp-msg" id="wpMsg" role="status" aria-live="polite"></div>
+    <div class="wp-collapse">
+      <button class="btn wp-collapse-btn" id="wpFormsToggle" type="button"
+        aria-expanded="false" aria-controls="wpFormsBody">
+        <span aria-hidden="true">＋</span> Tambah / Import situs
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="wp-collapse-body" id="wpFormsBody">
+        <div class="wp-collapse-inner">
     <div class="wp-forms">
       <form class="wp-form" id="wpAddForm">
         <h3>Tambah satu situs</h3>
@@ -525,10 +556,13 @@
       </form>
       <form class="wp-form" id="wpBulkForm" style="animation-delay:60ms">
         <h3>Bulk import domain</h3>
-        <p class="hint">Tempel banyak domain sekaligus, satu per baris (boleh pakai https:// dan path). Probe langsung menandai mana WordPress, mana bukan.</p>
+        <p class="hint">Tempel banyak domain sekaligus, satu per baris (boleh pakai https:// dan path). Probe langsung membaca status, tech stack, dan plugin WP yang terekspos.</p>
         <label>Domain <textarea id="wpBulkText" placeholder="situs1.com&#10;https://situs2.co.id&#10;situs3.id/blog" spellcheck="false"></textarea></label>
         <button class="btn primary" type="submit">Import &amp; probe semua</button>
       </form>
+    </div>
+        </div>
+      </div>
     </div>
     <div class="wp-toolbar">
       <span class="lbl" style="font-size:13px;color:var(--muted);font-weight:500">Filter:</span>
@@ -538,12 +572,12 @@
     <div id="wpArea"></div>
     <div class="empty" id="wpEmpty" hidden>
       <div class="ic" aria-hidden="true">◎</div>
-      <p id="wpEmptyText">Belum ada situs yang dimonitor. Tambah satu situs atau bulk import daftar domainmu di atas — probe akan menandai mana yang WordPress.</p>
-      <button class="btn primary" type="button" onclick="focusBulk()">Bulk import domain</button>
+      <p id="wpEmptyText">Belum ada situs yang dimonitor. Buka “Tambah / Import situs” di atas, lalu tambah satu situs atau bulk import daftar domainmu.</p>
+      <button class="btn primary" type="button" onclick="focusBulk()">Tambah / Import situs</button>
     </div>
     <div class="empty" id="wpError" hidden>
       <div class="ic" aria-hidden="true">⚠</div>
-      <p id="wpErrorText">Gagal ambil daftar situs WordPress.</p>
+      <p id="wpErrorText">Gagal ambil daftar situs.</p>
       <button class="btn primary" type="button" onclick="loadWp(true)">Coba lagi</button>
     </div>
   </section>
@@ -569,7 +603,8 @@ const STATUS_LABEL = {success:'Sukses',failed:'Gagal',running:'Running',pending:
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let page = location.pathname === '/report' ? 'report'
-  : location.pathname === '/wordpress' ? 'wordpress' : 'board';
+  : (location.pathname === '/sites' || location.pathname === '/wordpress')
+    ? 'sites' : 'board';
 let by = 'day';
 let view = localStorage.getItem('gb-view') === 'table' ? 'table' : 'grid';
 let boardData = null, reportData = null;
@@ -694,14 +729,14 @@ function slideThumb(thumb, target){
 }
 
 /* ---------- navigasi halaman ---------- */
-const PAGE_PATH = {board:'/', report:'/report', wordpress:'/wordpress'};
+const PAGE_PATH = {board:'/', report:'/report', sites:'/sites'};
 const PAGE_TITLE = {board:'GitLab Board', report:'Report · GitLab Board',
-  wordpress:'WordPress · GitLab Board'};
+  sites:'Sites · GitLab Board'};
 function showPage(p, push){
   page = p;
   $('page-board').hidden = p !== 'board';
   $('page-report').hidden = p !== 'report';
-  $('page-wordpress').hidden = p !== 'wordpress';
+  $('page-sites').hidden = p !== 'sites';
   document.querySelectorAll('nav a').forEach(a => {
     if (a.dataset.nav === p) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -712,12 +747,12 @@ function showPage(p, push){
   sec.classList.remove('page'); void sec.offsetWidth; sec.classList.add('page');
   if (push) history.pushState({page:p}, '', PAGE_PATH[p]);
   document.title = PAGE_TITLE[p];
-  $('foot').textContent = p === 'wordpress'
-    ? 'Probe eksternal · hasil dicek ulang otomatis bila cache >10 menit · Fase 2 agent menyusul untuk data plugin/update.'
+  $('foot').textContent = p === 'sites'
+    ? 'Probe eksternal · dicek ulang otomatis bila cache >10 menit · plugin yang tampil hanya yang terekspos dari luar — daftar lengkap menunggu agent Fase 2.'
     : 'Data dari GitLab API · cache server 45 detik · auto-refresh 60 detik.';
   if (p === 'report' && !reportData) refresh();
   if (p === 'board' && !boardData) refresh();
-  if (p === 'wordpress' && !wpData) refresh();
+  if (p === 'sites' && !wpData) refresh();
 }
 document.querySelectorAll('nav a').forEach(a => {
   a.addEventListener('click', e => {
@@ -727,7 +762,8 @@ document.querySelectorAll('nav a').forEach(a => {
 });
 addEventListener('popstate', () => {
   showPage(location.pathname === '/report' ? 'report'
-    : location.pathname === '/wordpress' ? 'wordpress' : 'board', false);
+    : (location.pathname === '/sites' || location.pathname === '/wordpress')
+      ? 'sites' : 'board', false);
 });
 addEventListener('scroll', () => {
   $('hdr').classList.toggle('scrolled', scrollY > 4);
@@ -1062,14 +1098,25 @@ document.querySelectorAll('.seg button').forEach(b => {
   });
 });
 
-/* ---------- wordpress ---------- */
+/* ---------- sites ---------- */
 let wpData = null, wpAt = null;
-let wpFilter = 'all';           // all | up | down | nonwp
+let wpFilter = 'all';           // all | up | down | wordpress | stack:<nama>
 let wpQuery = '';
 let wpBusy = false;
 const wpChecking = new Set();   // id situs yang sedang dicek ulang
+const wpSelected = new Set();   // id situs terpilih untuk hapus massal
 
+function setFormsOpen(open){
+  $('wpFormsToggle').setAttribute('aria-expanded', String(open));
+  $('wpFormsBody').classList.toggle('open', open);
+  // Form tertutup tidak boleh bisa di-tab / dibaca screen reader.
+  $('wpFormsBody').inert = !open;
+}
+$('wpFormsToggle').addEventListener('click', () =>
+  setFormsOpen($('wpFormsToggle').getAttribute('aria-expanded') !== 'true'));
+setFormsOpen(false); // default tertutup saat halaman dibuka
 function focusBulk(){
+  setFormsOpen(true);
   $('wpBulkText').scrollIntoView({behavior: REDUCED ? 'auto' : 'smooth', block: 'center'});
   $('wpBulkText').focus({preventScroll: true});
 }
@@ -1083,8 +1130,15 @@ function wpMsg(text, ok){
 function wpIsStale(){
   if (!wpData || !wpData.sites.length) return false;
   const staleMs = wpData.stale_ms || 600000;
-  return wpData.sites.some(s =>
-    !s.last || Date.now() - new Date(s.last.checked_at) > staleMs);
+  return wpData.sites.some(s => !s.last ||
+    // Cache dari versi probe lama (mis. bug down-semua) = basi,
+    // wajib probe ulang otomatis, jangan ditampilkan apa adanya.
+    (wpData.probe_version && s.last.probe_version !== wpData.probe_version) ||
+    Date.now() - new Date(s.last.checked_at) > staleMs);
+}
+function wpIsOldProbe(s){
+  return !!(s.last && wpData && wpData.probe_version &&
+    s.last.probe_version !== wpData.probe_version);
 }
 function sslBadge(last){
   if (!last || last.ssl_days_left == null) return '';
@@ -1100,26 +1154,60 @@ function sslBadge(last){
 }
 function wpCard(s, i){
   const l = s.last;
-  const state = !l ? 'nonwp' : !l.up ? 'down' : l.is_wordpress ? 'up' : 'nonwp';
+  const oldProbe = wpIsOldProbe(s);
+  const state = !l || oldProbe ? 'unknown' : !l.up ? 'down' : 'up';
   const badges = [];
-  if (!l) badges.push('<span class="badge b-nonwp">belum dicek</span>');
-  else {
+  if (!l) badges.push('<span class="badge b-unknown">belum dicek</span>');
+  else if (oldProbe) {
+    // Hasil probe versi lama tidak dipercaya: jangan tampilkan Down palsu.
+    badges.push('<span class="badge b-unknown">perlu cek ulang</span>');
+  } else {
     badges.push(l.up
       ? '<span class="badge b-up"><span class="dot d-success"></span>Up</span>'
       : '<span class="badge b-down"><span class="dot d-failed"></span>Down</span>');
-    if (l.is_wordpress) {
+    const stack = Array.isArray(l.stack) ? l.stack : [];
+    if (l.is_wordpress && !stack.some(t => t.name === 'WordPress')) {
       badges.push('<span class="badge b-wp">WordPress' +
         (l.wp_version ? ' ' + esc(l.wp_version) : '') + '</span>');
-      if (l.woocommerce) badges.push('<span class="badge b-woo">WooCommerce</span>');
-    } else if (l.up) {
-      badges.push('<span class="badge b-nonwp">bukan WP</span>');
+    }
+    stack.forEach(t => {
+      const label = t.name === 'WordPress' && l.wp_version
+        ? 'WordPress ' + l.wp_version : t.name;
+      const cls = t.name === 'WordPress' ? 'b-wp'
+        : t.name === 'WooCommerce' ? 'b-woo' : 'b-stack';
+      badges.push('<span class="badge ' + cls + '"' +
+        (t.confidence === 'dugaan' ? ' title="Dugaan dari sinyal lemah"' : '') +
+        '>' + esc(label) + (t.confidence === 'dugaan' ? '?' : '') + '</span>');
+    });
+    if (l.woocommerce && !stack.some(t => t.name === 'WooCommerce')) {
+      badges.push('<span class="badge b-woo">WooCommerce</span>');
     }
     badges.push(sslBadge(l));
   }
   const meta = [];
-  if (l && l.http_status) meta.push('<span>HTTP <b>' + l.http_status + '</b></span>');
-  if (l && l.latency_ms != null) meta.push('<span>Latency <b>' + l.latency_ms + ' ms</b></span>');
+  if (l && !oldProbe && l.http_status) meta.push('<span>HTTP <b>' + l.http_status + '</b></span>');
+  if (l && !oldProbe && l.latency_ms != null) meta.push('<span>Latency <b>' + l.latency_ms + ' ms</b></span>');
   if (l) meta.push('<span>Dicek ' + ago(l.checked_at) + '</span>');
+  const techBits = [];
+  if (l && !oldProbe && l.server) techBits.push('Server <b>' + esc(l.server) + '</b>');
+  if (l && !oldProbe && l.powered_by) {
+    techBits.push('X-Powered-By <b>' + esc(l.powered_by) + '</b>');
+  }
+  const techLine = techBits.length
+    ? '<div class="site-tech">' + techBits.join(' · ') + '</div>' : '';
+  const plugins = l && !oldProbe && Array.isArray(l.plugins) ? l.plugins : [];
+  const pluginLine = l && l.is_wordpress && !oldProbe
+    ? '<div class="site-plugins">Plugin terdeteksi: ' +
+      (plugins.length
+        ? '<b>' + plugins.map(pl => esc(pl.name)).join(', ') + '</b>'
+        : 'tidak ada yang terekspos dari luar') +
+      '</div>' : '';
+  const hist = Array.isArray(s.history) ? s.history.slice(-20) : [];
+  const histLine = hist.length > 1
+    ? '<div class="site-hist" title="Riwayat ' + hist.length + ' cek terakhir">' +
+      hist.map(x => '<i class="' + (x.up ? '' : 'down') + '"></i>').join('') +
+      '<span>' + hist.filter(x => x.up).length + '/' + hist.length + ' up</span></div>'
+    : '';
   const finalNote = l && l.final_url && l.final_url.replace(/\/$/, '') !== s.url
     ? '<div class="path" title="' + esc(l.final_url) + '">→ ' + esc(l.final_url) + '</div>' : '';
   const checking = wpChecking.has(s.id);
@@ -1131,8 +1219,11 @@ function wpCard(s, i){
     '</div></div>' +
     '<div class="badges" style="margin-top:10px">' + badges.join('') + '</div></div>' +
     (meta.length ? '<div class="wp-meta">' + meta.join('') + '</div>' : '') +
-    (l && l.error ? '<div class="wp-err">' + esc(l.error) + '</div>' : '') +
+    techLine + pluginLine + histLine +
+    (l && !oldProbe && l.error ? '<div class="wp-err">' + esc(l.error) + '</div>' : '') +
     '<div class="wp-foot">' +
+      '<label class="site-sel"><input type="checkbox" data-wp-sel="' + esc(s.id) + '"' +
+        (wpSelected.has(s.id) ? ' checked' : '') + '> Pilih</label>' +
       '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">Buka situs</a>' +
       (l && l.is_wordpress
         ? '<a href="' + esc(s.url) + '/wp-admin" target="_blank" rel="noopener">wp-admin</a>' : '') +
@@ -1150,7 +1241,8 @@ function renderWp(){
   const sum = wpData.summary;
   const defs = [
     ['k-total','Total situs', sum.total],
-    ['k-ok','WordPress terdeteksi', sum.wordpress],
+    ['k-ok','Up', sum.up != null ? sum.up
+      : sites.filter(x => x.last && x.last.up).length],
     ['k-fail','Down', sum.down],
     ['k-run','SSL <30 hari', sum.ssl_critical],
   ];
@@ -1166,29 +1258,54 @@ function renderWp(){
   const counts = {
     all: sites.length,
     up: sites.filter(s => s.last && s.last.up).length,
-    down: sites.filter(s => s.last && !s.last.up).length,
-    nonwp: sites.filter(s => s.last && !s.last.is_wordpress).length,
+    down: sites.filter(s => s.last && !s.last.up && !wpIsOldProbe(s)).length,
+    wordpress: sites.filter(s => s.last && s.last.is_wordpress).length,
   };
-  $('wpChips').innerHTML = [
-    ['all','Semua'], ['up','Up'], ['down','Down'], ['nonwp','Bukan WP'],
-  ].map(([k, label]) =>
-    '<button class="chip" aria-pressed="' + (wpFilter === k) + '" data-wpf="' + k + '">' +
-    label + '<span class="n">' + counts[k] + '</span></button>').join('');
+  // Chip per tech stack yang benar-benar terdeteksi (selain WordPress,
+  // sudah ada chip-nya sendiri).
+  const stackCounts = {};
+  sites.forEach(s => (s.last && Array.isArray(s.last.stack) ? s.last.stack : [])
+    .forEach(t => { if (t.name !== 'WordPress') {
+      stackCounts[t.name] = (stackCounts[t.name] || 0) + 1;
+    } }));
+  const chipDefs = [
+    ['all','Semua'], ['up','Up'], ['down','Down'], ['wordpress','WordPress'],
+    ...Object.keys(stackCounts).sort().map(n => ['stack:' + n, n]),
+  ];
+  $('wpChips').innerHTML = chipDefs.map(([k, label]) =>
+    '<button class="chip" aria-pressed="' + (wpFilter === k) + '" data-wpf="' + esc(k) + '">' +
+    esc(label) + '<span class="n">' +
+    (k.startsWith('stack:') ? stackCounts[k.slice(6)] : counts[k]) +
+    '</span></button>').join('');
   document.querySelectorAll('#wpChips .chip').forEach(c =>
     c.addEventListener('click', () => { wpFilter = c.dataset.wpf; renderWp(); }));
 
-  const delBtn = $('wpDeleteNonWp');
-  delBtn.hidden = counts.nonwp === 0;
-  delBtn.textContent = 'Hapus ' + counts.nonwp + ' non-WP';
+  // Bersihkan pilihan yang situsnya sudah tidak ada.
+  [...wpSelected].forEach(id => {
+    if (!sites.some(x => x.id === id)) wpSelected.delete(id);
+  });
+  const delBtn = $('wpDeleteSelected');
+  delBtn.hidden = wpSelected.size === 0;
+  delBtn.textContent = 'Hapus ' + wpSelected.size + ' terpilih';
   delBtn.disabled = wpBusy;
   $('wpCheckAll').disabled = wpBusy || !sites.length;
 
   const q = wpQuery.trim().toLowerCase();
   const vis = sites.filter(s => {
     if (wpFilter === 'up' && !(s.last && s.last.up)) return false;
-    if (wpFilter === 'down' && !(s.last && !s.last.up)) return false;
-    if (wpFilter === 'nonwp' && !(s.last && !s.last.is_wordpress)) return false;
-    if (q && !(s.name + ' ' + s.url).toLowerCase().includes(q)) return false;
+    if (wpFilter === 'down' && !(s.last && !s.last.up && !wpIsOldProbe(s))) return false;
+    if (wpFilter === 'wordpress' && !(s.last && s.last.is_wordpress)) return false;
+    if (wpFilter.startsWith('stack:') &&
+        !(s.last && Array.isArray(s.last.stack) &&
+          s.last.stack.some(t => t.name === wpFilter.slice(6)))) return false;
+    if (q) {
+      const hay = (s.name + ' ' + s.url + ' ' +
+        (s.last ? [s.last.server, s.last.powered_by,
+          ...(Array.isArray(s.last.stack) ? s.last.stack.map(t => t.name) : []),
+          ...(Array.isArray(s.last.plugins) ? s.last.plugins.map(pl => pl.name) : []),
+        ].filter(Boolean).join(' ') : '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   }).sort((a, b) => {
     const rank = s => !s.last ? 2 : !s.last.up ? 0
@@ -1201,7 +1318,7 @@ function renderWp(){
   if (!vis.length) {
     $('wpEmptyText').textContent = sites.length
       ? 'Tidak ada situs yang cocok dengan filter/pencarian ini.'
-      : 'Belum ada situs yang dimonitor. Tambah satu situs atau bulk import daftar domainmu di atas — probe akan menandai mana yang WordPress.';
+      : 'Belum ada situs yang dimonitor. Buka “Tambah / Import situs” di atas, lalu tambah satu situs atau bulk import daftar domainmu.';
   }
   $('wpArea').innerHTML = vis.length
     ? '<div class="grid">' + vis.map(wpCard).join('') + '</div>' : '';
@@ -1209,6 +1326,12 @@ function renderWp(){
     b.addEventListener('click', () => checkWp(b.dataset.wpCheck)));
   document.querySelectorAll('[data-wp-del]').forEach(b =>
     b.addEventListener('click', () => deleteWp(b.dataset.wpDel)));
+  document.querySelectorAll('[data-wp-sel]').forEach(c =>
+    c.addEventListener('change', () => {
+      if (c.checked) wpSelected.add(c.dataset.wpSel);
+      else wpSelected.delete(c.dataset.wpSel);
+      renderWp();
+    }));
 }
 function applyWpData(data){
   wpData = data;
@@ -1229,7 +1352,7 @@ async function loadWp(manual){
     });
   }
   try {
-    const data = await fetchJSON('/api/wp');
+    const data = await fetchJSON('/api/sites');
     disarmSkelWatchdog('wp');
     applyWpData(data);
     // Cache hasil probe >10 menit (atau ada yang belum dicek): cek ulang
@@ -1273,16 +1396,16 @@ async function checkWp(id, auto){
   if (id) wpChecking.add(id);
   else if (wpData) wpData.sites.forEach(s => wpChecking.add(s.id));
   const data = await wpMutate(
-    () => fetchJSON('/api/wp/check', {
+    () => fetchJSON('/api/sites/check', {
       method: 'POST', body: id ? {id} : {}, timeout: 180000,
     }),
     'Cek ulang');
   wpChecking.clear();
   renderWp();
   if (data && !auto) {
-    wpMsg('Selesai cek ' + data.checked + ' situs: ' + data.summary.wordpress +
-      ' WordPress, ' + data.summary.down + ' down, ' +
-      data.summary.ssl_critical + ' SSL <30 hari.', true);
+    wpMsg('Selesai cek ' + data.checked + ' situs: ' + data.summary.up +
+      ' up, ' + data.summary.down + ' down, ' + data.summary.wordpress +
+      ' WordPress, ' + data.summary.ssl_critical + ' SSL <30 hari.', true);
   }
 }
 async function deleteWp(id){
@@ -1290,39 +1413,41 @@ async function deleteWp(id){
   const ok = await askConfirm({
     title: 'Hapus situs dari monitoring?',
     message: (site ? site.name + ' (' + site.url + ')' : 'Situs ini') +
-      ' akan dihapus dari monitoring WordPress.',
+      ' akan dihapus dari monitoring Sites.',
     confirmLabel: 'Hapus', danger: true,
   });
   if (!ok) return;
   const data = await wpMutate(
-    () => fetchJSON('/api/wp?id=' + encodeURIComponent(id), {method: 'DELETE'}),
+    () => fetchJSON('/api/sites?id=' + encodeURIComponent(id), {method: 'DELETE'}),
     'Hapus situs');
   if (data) wpMsg('Situs dihapus dari monitoring.', true);
 }
 $('wpCheckAll').addEventListener('click', () => checkWp(null));
-$('wpDeleteNonWp').addEventListener('click', async () => {
-  const ids = wpData.sites
-    .filter(s => s.last && !s.last.is_wordpress).map(s => s.id);
+$('wpDeleteSelected').addEventListener('click', async () => {
+  const ids = wpData.sites.filter(s => wpSelected.has(s.id)).map(s => s.id);
   if (!ids.length) return;
+  const names = wpData.sites.filter(s => wpSelected.has(s.id))
+    .slice(0, 5).map(s => s.name).join(', ');
   const ok = await askConfirm({
-    title: 'Hapus situs non-WordPress?',
-    message: ids.length + ' situs yang terdeteksi bukan WordPress ' +
-      'akan dihapus dari monitoring.',
+    title: 'Hapus situs terpilih?',
+    message: ids.length + ' situs terpilih (' + names +
+      (ids.length > 5 ? ', …' : '') + ') akan dihapus dari monitoring Sites.',
     confirmLabel: 'Hapus ' + ids.length + ' situs', danger: true,
   });
   if (!ok) return;
   let data = await wpMutate(
-    () => fetchJSON('/api/wp', {method: 'DELETE', body: {ids}, timeout: 60000}),
+    () => fetchJSON('/api/sites', {method: 'DELETE', body: {ids}, timeout: 60000}),
     'Hapus massal');
   if (!data) { // fallback: hapus satu-satu lewat ?id=
     for (const id of ids) {
       data = await wpMutate(
-        () => fetchJSON('/api/wp?id=' + encodeURIComponent(id), {method: 'DELETE'}),
+        () => fetchJSON('/api/sites?id=' + encodeURIComponent(id), {method: 'DELETE'}),
         'Hapus massal');
       if (!data) break;
     }
   }
-  if (data) wpMsg(ids.length + ' situs non-WP dihapus.', true);
+  if (data) { wpSelected.clear(); renderWp();
+    wpMsg(ids.length + ' situs terpilih dihapus.', true); }
 });
 $('wpSearch').addEventListener('input', e => { wpQuery = e.target.value; renderWp(); });
 $('wpAddForm').addEventListener('submit', async e => {
@@ -1330,7 +1455,7 @@ $('wpAddForm').addEventListener('submit', async e => {
   const url = $('wpAddUrl').value.trim();
   if (!url) return;
   const data = await wpMutate(
-    () => fetchJSON('/api/wp', {
+    () => fetchJSON('/api/sites', {
       method: 'POST',
       body: {name: $('wpAddName').value.trim(), url},
       timeout: 30000,
@@ -1352,7 +1477,7 @@ $('wpBulkForm').addEventListener('submit', async e => {
   if (!bulk) return;
   wpMsg('Mengimport dan mem-probe domain… bisa agak lama kalau banyak yang timeout.', true);
   const data = await wpMutate(
-    () => fetchJSON('/api/wp', {
+    () => fetchJSON('/api/sites', {
       method: 'POST', body: {bulk}, timeout: 180000,
     }),
     'Bulk import');
@@ -1364,8 +1489,8 @@ $('wpBulkForm').addEventListener('submit', async e => {
         (data.skipped.length > 3 ? '; …' : '') + ').'
       : '';
     wpMsg('Import selesai: ' + data.added + ' situs baru dicek — total ' +
-      data.summary.wordpress + ' WordPress, ' + data.summary.non_wordpress +
-      ' bukan WP, ' + data.summary.down + ' down.' + skipped, true);
+      data.summary.up + ' up, ' + data.summary.down + ' down, ' +
+      data.summary.wordpress + ' WordPress.' + skipped, true);
   }
 });
 
@@ -1487,7 +1612,7 @@ async function refresh(manual){
   setBusy(true);
   try {
     if (page === 'board') await loadBoard(manual);
-    else if (page === 'wordpress') await loadWp(manual);
+    else if (page === 'sites') await loadWp(manual);
     else await loadReport(manual);
   } finally {
     setBusy(false);
@@ -1496,7 +1621,7 @@ async function refresh(manual){
 }
 
 addEventListener('offline', () => {
-  const at = page === 'board' ? boardAt : page === 'wordpress' ? wpAt : reportAt;
+  const at = page === 'board' ? boardAt : page === 'sites' ? wpAt : reportAt;
   showBanner('Kamu sedang offline' + (at ? ' — menampilkan data terakhir pukul ' + clock(at) + '.' : '.'));
 });
 addEventListener('online', () => { hideBanner(); refresh(true); });
@@ -1513,9 +1638,9 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
 refresh();
 setInterval(() => {
   if (document.hidden) return;
-  // Halaman WordPress cukup cek ulang saat cache probe >10 menit,
-  // bukan probe semua situs tiap menit.
-  if (page === 'wordpress' && wpData && !wpIsStale()) return;
+  // Halaman Sites cukup cek ulang saat cache probe basi (>10 menit
+  // atau versi probe lama), bukan probe semua situs tiap menit.
+  if (page === 'sites' && wpData && !wpIsStale()) return;
   refresh();
 }, 60000);
 </script></body></html>

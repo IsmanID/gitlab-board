@@ -1,11 +1,13 @@
 {
   "name": "gitlab-board",
-  "version": "0.7.0-alpha.3",
+  "version": "0.8.0-alpha.1",
   "private": true,
-  "description": "Papan monitoring GitLab (pipeline+job live, siapa terakhir commit, report aktivitas) + monitoring WordPress Fase 1 (probe eksternal). Target Docker/Portainer dan Vercel.",
+  "description": "Papan monitoring GitLab (pipeline+job live, siapa terakhir commit, report aktivitas) + monitoring Sites (up/down, SSL, tech stack, plugin WP terekspos). Target Docker/Portainer dan Vercel.",
   "scripts": {
     "start": "node server.js",
-    "sync-pages": "cp public/index.html public/report.html && cp public/index.html public/wordpress.html"
+    "sync-pages": "cp public/index.html public/report.html && cp public/index.html public/sites.html"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

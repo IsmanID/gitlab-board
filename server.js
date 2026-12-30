@@ -16,7 +16,7 @@ const PUBLIC = path.join(__dirname, 'public');
 const PAGES = {
   '/': 'index.html',
   '/report': 'report.html',
-  '/wordpress': 'wordpress.html',
+  '/sites': 'sites.html',
   '/login': 'login.html',
   '/setup': 'setup.html',
   '/qr.js': 'qr.js',
@@ -27,7 +27,9 @@ const API = {
   '/api/login': handlers.handleLogin,
   '/api/logout': handlers.handleLogout,
   '/api/setup': handlers.handleSetup,
-  '/api/wp': handlers.handleWp,
+  '/api/sites': handlers.handleSites,
+  '/api/sites/check': handlers.handleSitesCheck,
+  '/api/wp': handlers.handleWp,           // alias lama
   '/api/wp/check': handlers.handleWpCheck,
 };
 
@@ -56,6 +58,10 @@ const server = http.createServer(async (req, res) => {
     const pathname = url.pathname;
 
     if (pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
+    if (pathname === '/wordpress') { // route lama -> Sites
+      res.writeHead(307, { Location: '/sites' });
+      return res.end();
+    }
 
     if (API[pathname]) {
       const body = (req.method === 'POST' || req.method === 'DELETE')

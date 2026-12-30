@@ -4,6 +4,51 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.8.0-alpha.1 — 2026-12-30
+
+Fix status down semua + halaman WordPress jadi Sites.
+
+- **Akar masalah down semua:** cache probe di blob menunjukkan 17/17
+  situs error `Invalid IP address: undefined` tanpa HTTP code —
+  probe-nya yang gagal, bukan situsnya. Node ≥20 memanggil callback
+  `lookup` dengan `{all:true}` (happy-eyeballs) dan mengharapkan
+  array `[{address,family}]`; callback pinning lama membalas format
+  tunggal sehingga Node membaca alamat `undefined`. Callback
+  diperbaiki untuk kedua format, pinning IP hasil validasi DNS
+  (anti DNS-rebinding) tetap dipertahankan, SSRF guard tidak
+  dilonggarkan. Sertifikat TLS sekarang ditangkap saat header
+  diterima (sebelum socket tertutup) supaya sisa hari SSL tidak
+  hilang. Cache hasil probe versi lama ditandai basi
+  (`probe_version`) — halaman otomatis probe ulang saat dibuka dan
+  hasil lama tidak ditampilkan sebagai Down.
+- **Rename WordPress → Sites:** navbar Board | Report | Sites, route
+  `/sites` (route lama `/wordpress` redirect 307 ke `/sites`),
+  registry existing tetap dipakai apa adanya. Isinya
+  monitoring semua situs: up/down dari keterjangkauan homepage
+  (deteksi WP/tech stack tidak pernah membuat situs sehat jadi
+  down), HTTP code, latency, sisa hari SSL, terakhir dicek, titik
+  riwayat 20 cek terakhir. KPI total/up/down/SSL <30 hari, filter
+  Semua/Up/Down/WordPress + chip per tech stack terdeteksi,
+  pencarian mencakup stack/plugin/server.
+- **Tech stack per situs** dari sinyal eksternal yang terbukti:
+  header Server/X-Powered-By, meta generator, cookie khas, path
+  aset khas (WordPress, WooCommerce, Next.js, Nuxt, Laravel
+  +Livewire, Shopify, Drupal, Joomla, Ghost, Hugo/Jekyll/Gatsby/
+  Astro, Angular, Express, PHP, Vercel/Netlify/Cloudflare/
+  LiteSpeed); sinyal lemah ditandai dugaan (`?`).
+- **Plugin WordPress terdeteksi dari luar:** namespace REST
+  `/wp-json/` (wc/*, yoast, elementor, contact-form-7, jetpack,
+  wordfence, rankmath, dst) + aset `/wp-content/plugins/<slug>/`,
+  versi WP bila terekspos. Jujur sebagian — daftar lengkap
+  menunggu agent Fase 2.
+- Form tambah site + bulk import jadi **collapsible, default
+  tertutup**, dibuka lewat tombol "Tambah / Import situs"
+  (aria-expanded, animasi grid-rows, hormati prefers-reduced-motion,
+  tap target 44px); setelah tambah/import berhasil form tetap
+  terbuka. Tombol "Hapus non-WP" diganti centang per kartu +
+  "Hapus terpilih" (non-WP sekarang normal di Sites). API baru
+  `/api/sites` + `/api/sites/check`, alias `/api/wp` tetap jalan.
+
 ## v0.7.0-alpha.3 — 2026-12-30
 
 Popup konfirmasi tidak lagi bawaan browser.
