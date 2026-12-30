@@ -176,7 +176,7 @@ function buildPad(){
     if (msg) { msg.textContent = ''; msg.className = 'msg'; }
     code = otp.value.replace(/\D/g, '').slice(0, 6);
     render();
-    if (code.length === 6) confirm();
+    if (code.length === 6) confirmSetup();
   });
   render();
 }
@@ -197,7 +197,7 @@ function applyCode(text){
   if (msg) { msg.textContent = ''; msg.className = 'msg'; }
   code = digits;
   render();
-  if (code.length === 6) confirm();
+  if (code.length === 6) confirmSetup();
 }
 document.addEventListener('paste', function(e){
   if (!document.getElementById('pad')) return;
@@ -213,7 +213,7 @@ function press(k){
   if (k === '⌫') code = code.slice(0, -1);
   else if (/^\d$/.test(k) && code.length < 6) code += k;
   render();
-  if (code.length === 6) confirm();
+  if (code.length === 6) confirmSetup();
 }
 document.addEventListener('keydown', function(e){
   if (!document.getElementById('pad')) return;
@@ -228,7 +228,7 @@ function fail(text){
   if (dots) { dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake'); }
   code = ''; render();
 }
-async function confirm(){
+async function confirmSetup(){
   busy = true;
   try {
     var res = await fetch('/api/setup', {

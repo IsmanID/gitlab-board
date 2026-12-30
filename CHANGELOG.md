@@ -4,6 +4,25 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.7.0-alpha.3 — 2026-12-30
+
+Popup konfirmasi tidak lagi bawaan browser.
+
+- Dua `confirm()` native (hapus satu situs WordPress dan hapus
+  massal situs non-WordPress) diganti dialog konfirmasi custom
+  satu komponen dipakai ulang: overlay redup, kartu tengah,
+  judul + pesan menyebut objek yang dihapus, tombol Batal dan
+  tombol Hapus merah. Animasi masuk/keluar transform+opacity
+  halus, Esc/klik backdrop = batal, fokus awal ke Batal untuk
+  aksi destruktif, fokus kembali ke tombol pemicu setelah
+  dialog tutup, tap target 44px, hormati prefers-reduced-motion.
+- Perilaku pemanggil tidak berubah: batal = tidak ada aksi,
+  konfirmasi = aksi jalan persis seperti sebelumnya. Berlaku di
+  Board, Report, dan WordPress (satu sumber, sync-pages).
+- Fungsi internal `confirm()` di halaman setup (konfirmasi kode
+  authenticator, bukan popup) diganti nama jadi `confirmSetup()`
+  supaya tidak tertukar. Tidak ada lagi popup native di public/.
+
 ## v0.7.0-alpha.2 — 2026-12-30
 
 Fix navbar tumpang tindih setelah menu WordPress ditambah.

@@ -1,6 +1,6 @@
 {
   "name": "gitlab-board",
-  "version": "0.7.0-alpha.2",
+  "version": "0.7.0-alpha.3",
   "private": true,
   "description": "Papan monitoring GitLab (pipeline+job live, siapa terakhir commit, report aktivitas) + monitoring WordPress Fase 1 (probe eksternal). Target Docker/Portainer dan Vercel.",
   "scripts": {
