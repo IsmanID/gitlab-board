@@ -34,7 +34,16 @@
   .btn:hover{background:var(--accent-soft)}
   .btn:active{transform:scale(.97)}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  .dots{display:flex;gap:12px;justify-content:center;margin:22px 0 6px}
+  .dots-wrap{position:relative;margin:22px 0 6px}
+  .dots{display:flex;gap:12px;justify-content:center}
+  /* Input OTP transparan di atas titik: target long-press paste di HP +
+     pemicu saran kode one-time-code dari OS. Titik tetap tampilan utamanya. */
+  .otp{position:absolute;inset:-10px 0;width:100%;margin:0;padding:0;border:0;
+    background:transparent;color:transparent;caret-color:transparent;
+    font-size:16px;text-align:center;cursor:text}
+  .otp:focus{outline:none}
+  .dots-wrap:focus-within .dot{border-color:var(--accent)}
+  .dots-wrap:focus-within .dot.on{background:var(--accent)}
   .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);
     transition:background .18s,border-color .18s,transform .18s var(--ease-spring)}
   .dot.on{background:var(--accent);border-color:var(--accent);transform:scale(1.15)}
@@ -110,13 +119,15 @@ async function generate(){
     '<ol class="steps">' +
     '<li>Scan QR ini dengan aplikasi authenticator.</li>' +
     '<li>Atau masukkan kunci manual di bawah ini.</li>' +
-    '<li>Ketik kode 6 digit pertama dari aplikasi untuk konfirmasi.</li></ol>' +
+    '<li>Ketik atau tempel kode 6 digit pertama dari aplikasi untuk konfirmasi.</li></ol>' +
     '<div class="qrwrap"><canvas id="qr" width="216" height="216" aria-label="QR code setup authenticator"></canvas></div>' +
     '<div class="secret" id="secretText">' + grouped(secret) + '</div>' +
     '<button class="btn" id="copyBtn" type="button">Salin kunci</button> ' +
     '<button class="btn" id="regenBtn" type="button">Buat ulang</button>' +
-    '<div class="dots" id="dots"><span class="dot"></span><span class="dot"></span>' +
+    '<div class="dots-wrap"><div class="dots" id="dots"><span class="dot"></span><span class="dot"></span>' +
     '<span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>' +
+    '<input class="otp" id="otp" type="text" name="code" autocomplete="one-time-code" ' +
+    'inputmode="numeric" pattern="[0-9]*" aria-label="Kode 6 digit, bisa ditempel dari authenticator"></div>' +
     '<p class="msg" id="msg" role="alert"></p>' +
     '<div class="pad" id="pad"></div>'
   );
@@ -157,13 +168,44 @@ function buildPad(){
     b.addEventListener('click', function(){ press(k); });
     pad.appendChild(b);
   });
+  var otp = document.getElementById('otp');
+  if (otp) otp.addEventListener('input', function(){
+    // Ketik/autofill lewat input (keyboard HP, saran one-time-code).
+    if (busy) { render(); return; }
+    var msg = document.getElementById('msg');
+    if (msg) { msg.textContent = ''; msg.className = 'msg'; }
+    code = otp.value.replace(/\D/g, '').slice(0, 6);
+    render();
+    if (code.length === 6) confirm();
+  });
   render();
 }
 function render(){
   var dots = document.getElementById('dots');
   if (!dots) return;
   for (var i = 0; i < 6; i++) dots.children[i].classList.toggle('on', i < code.length);
+  var otp = document.getElementById('otp');
+  if (otp && otp.value !== code) otp.value = code;
 }
+// Tempel / autofill kode utuh: ambil digitnya saja (toleransi spasi/strip,
+// mis. "123 456"), isi titik, submit otomatis bila lengkap 6 digit.
+function applyCode(text){
+  if (busy || !document.getElementById('pad')) return;
+  var digits = String(text || '').replace(/\D/g, '').slice(0, 6);
+  if (!digits) { render(); return; }
+  var msg = document.getElementById('msg');
+  if (msg) { msg.textContent = ''; msg.className = 'msg'; }
+  code = digits;
+  render();
+  if (code.length === 6) confirm();
+}
+document.addEventListener('paste', function(e){
+  if (!document.getElementById('pad')) return;
+  var text = e.clipboardData && e.clipboardData.getData('text');
+  if (!text) return;
+  e.preventDefault();
+  applyCode(text);
+});
 function press(k){
   if (busy) return;
   var msg = document.getElementById('msg');
@@ -175,6 +217,7 @@ function press(k){
 }
 document.addEventListener('keydown', function(e){
   if (!document.getElementById('pad')) return;
+  if (e.target && e.target.id === 'otp') return; // ditangani event input, biar tidak dobel
   if (/^\d$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('⌫');
 });

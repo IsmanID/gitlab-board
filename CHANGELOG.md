@@ -4,6 +4,22 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.6.0-alpha.2 — 2026-12-30
+
+Paste kode authenticator di layar login + konfirmasi setup.
+
+- `public/login.html` + `public/setup.html`: paste di mana pun di
+  halaman menangkap teks clipboard, mengambil digitnya saja
+  (toleransi spasi/strip di tengah, mis. "123 456"), mengisi titik
+  digit, dan submit otomatis bila lengkap 6 digit — kode hasil copy
+  dari aplikasi authenticator di HP langsung masuk tanpa ketik pad.
+- Input OTP transparan di atas titik digit dengan
+  `autocomplete="one-time-code"` + `inputmode="numeric"`: keyboard
+  HP/OS menawarkan saran kode dan long-press paste bekerja di area
+  titik. Pad angka dan keyboard fisik tetap berfungsi penuh.
+- Logika auth/rate limit/sesi tidak berubah: paste kode salah tetap
+  shake dan tercatat rate limit seperti ketik manual.
+
 ## v0.6.0-alpha.1 — 2026-12-29
 
 Penyimpanan state auth di Vercel Blob PRIVATE (alternatif KV, tanpa
