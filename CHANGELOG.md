@@ -4,6 +4,51 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.1 — 2026-12-30
+
+Fase 2 Sites: agent Pantawlink + disabled site + grup manual +
+breakdown up per tech stack dan per grup.
+
+- **Plugin WordPress Pantawlink v0.1.0** (repo publik terpisah
+  [IsmanID/pantawlink](https://github.com/IsmanID/pantawlink), target
+  direktori WordPress.org supaya install tanpa upload file dan
+  auto-update lewat wp.org): agent pasif tanpa phone-home, endpoint
+  REST read-only `/wp-json/pantawlink/v1/status` bertanda tangan
+  HMAC-SHA256 (timestamp + path, anti-replay 5 menit, 401 polos tanpa
+  tanda tangan valid). Melaporkan versi WP/PHP, update
+  core/plugin/theme, daftar plugin lengkap, jumlah admin, backup
+  terakhir (plugin backup umum), dan cron overdue.
+- **Pairing agent per situs WP** di kartu Sites: tombol "Pasang
+  Pantawlink" membuat kode koneksi per situs — kode asli hanya tampil
+  sekali, registry hanya menyimpan hash SHA-256-nya (hash itu
+  sekaligus kunci HMAC dua sisi; plugin menyimpan hash yang sama).
+  Dialog pairing berisi instruksi install dari direktori WP / zip
+  pilot, tombol unduh zip plugin (route terautentikasi
+  `/api/pantawlink-zip`), status agent (belum terpasang / menunggu /
+  terhubung / stale / terakhir terlihat / versi agent), rotate, dan
+  revoke token.
+- **Board menarik data agent saat cek situs** (HMAC yang sama, cache
+  di registry): kartu menampilkan badge update core/plugin/theme,
+  versi PHP + peringatan EOL, versi agent, plugin aktif dari agent,
+  backup terakhir, dan cron overdue. Agent gagal dihubungi tidak
+  membuat situs DOWN — up/down tetap murni dari probe eksternal,
+  agent ditandai stale.
+- **Disabled site:** toggle Nonaktifkan/Aktifkan per situs + bulk via
+  centang. Situs nonaktif tidak diprobe, keluar dari KPI dan
+  breakdown, tampil redup dengan label Nonaktif, ada filter
+  Nonaktif. Persisten di registry.
+- **Grup manual per situs:** label grup bisa diedit per situs (tombol
+  Grup) dan bulk set grup untuk situs terpilih; bisa juga diisi saat
+  tambah situs. Tersimpan di registry.
+- **Breakdown up dua-duanya** di KPI Sites: total up/total dicek,
+  pecahan per tech stack utama dan per grup manual (mis. WordPress
+  12/13, Klien A 3/3) — klik pecahan untuk filter, klik lagi untuk
+  lepas. Situs nonaktif tidak dihitung.
+- Skema registry baru backward-compatible (`disabled`, `group`,
+  `agent`); data registry + state auth existing tidak disentuh selain
+  field baru itu. Hash kode koneksi tidak pernah ikut ke payload
+  frontend.
+
 ## v0.8.0-alpha.1 — 2026-12-30
 
 Fix status down semua + halaman WordPress jadi Sites.

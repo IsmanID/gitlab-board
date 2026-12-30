@@ -1,6 +1,10 @@
 # gitlab-board
 
-Papan monitoring GitLab self-hosted, satu layar:
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.1-blue)
+![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
+![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
+
+Papan monitoring GitLab self-hosted + monitoring situs, satu layar:
 
 - Status pipeline terakhir + tiap job per project (live), tab per grup,
   filter multi-status, dan CTA browse/download artifact per job
@@ -10,8 +14,11 @@ Papan monitoring GitLab self-hosted, satu layar:
   (>14 hari tanpa aktivitas)
 - Monitoring Sites di `/sites`: probe eksternal semua situs —
   up/down, HTTP code, latency, sisa hari SSL, tech stack terdeteksi,
-  plugin WordPress yang terekspos, bulk import domain (lihat bagian
-  Sites di bawah)
+  grup manual, situs nonaktif (disabled), breakdown up per tech stack
+  dan per grup, bulk import domain — plus agent
+  [Pantawlink](https://github.com/IsmanID/pantawlink) buat situs
+  WordPress: update core/plugin/theme, PHP (+peringatan EOL), backup,
+  cron (lihat bagian Sites di bawah)
 - Login TOTP (kode 6 digit aplikasi authenticator) dengan setup awal
   scan QR — board ini menampilkan data project kantor, jadi selalu
   terkunci kecuali mode demo lokal
@@ -23,6 +30,26 @@ frontend statis di `public/`. Tanpa dependency npm. Data dari GitLab API
 dengan cache 45 detik (di Vercel ditambah cache CDN
 `s-maxage=45, stale-while-revalidate=120`) biar instance GitLab nggak
 dibombardir.
+
+## Screenshot
+
+Semua screenshot memakai data contoh (mode `MOCK=1` + registry demo),
+bukan data produksi.
+
+**Board** — pipeline & commit terakhir per project:
+
+![Board](docs/screenshots/board-desktop.png)
+
+**Report** — aktivitas commit/pipeline per hari/minggu/bulan:
+
+![Report](docs/screenshots/report-desktop.png)
+
+**Sites** — KPI up/total, breakdown per tech stack + per grup, kartu
+situs dengan badge agent Pantawlink, dan situs nonaktif yang redup:
+
+![Sites desktop](docs/screenshots/sites-desktop.png)
+
+![Sites mobile](docs/screenshots/sites-mobile.png)
 
 ## Autentikasi TOTP
 
@@ -52,12 +79,13 @@ dibombardir.
   `ALLOW_SETUP=1`, redeploy sekali, pairing ulang — setelah itu
   auto-close lagi.
 
-## Monitoring Sites (probe eksternal)
+## Monitoring Sites (probe eksternal + agent Pantawlink)
 
 Halaman `/sites` (navbar Board | Report | Sites; route lama
-`/wordpress` redirect ke sini) memonitor **semua situs** dari luar,
-tanpa agent/plugin apa pun di situs target — seperti monitoring
-domain, ditambah info tech stack:
+`/wordpress` redirect ke sini) memonitor **semua situs** dari luar —
+seperti monitoring domain, ditambah info tech stack. Situs WordPress
+bisa ditambah agent [Pantawlink](https://github.com/IsmanID/pantawlink)
+buat data lengkap dari dalam situs:
 
 - **Tambah / Import situs** (collapsible, default tertutup): tambah
   satu situs (nama opsional + URL) atau **bulk import** tempel daftar
@@ -68,9 +96,12 @@ domain, ditambah info tech stack:
   HTTP code, latency, URL final setelah redirect, sisa hari SSL
   berwarna (kuning <30 hari, merah <7 hari), terakhir dicek, titik
   riwayat 20 cek terakhir, link situs (+ `wp-admin` kalau WordPress),
-  tombol cek ulang dan hapus. Ringkasan di atas: total situs, up,
-  down, SSL <30 hari. Filter Semua/Up/Down/WordPress + chip per tech
-  stack yang terdeteksi, pencarian nama/domain/stack/plugin.
+  tombol cek ulang dan hapus. KPI di atas: up/total dicek, down,
+  situs aktif (+nonaktif), SSL <30 hari — plus **breakdown up
+  dua-duanya**: per tech stack utama dan per grup manual (mis.
+  WordPress 12/13, Klien A 3/3), klik pecahan untuk filter. Filter
+  Semua/Up/Down/WordPress + chip per tech stack + Nonaktif,
+  pencarian nama/domain/grup/stack/plugin.
 - **Tech stack** dari sinyal yang benar-benar terekspos: header
   `Server`/`X-Powered-By`, meta generator, cookie khas, path aset
   khas — WordPress, WooCommerce, Next.js, Nuxt, Laravel (+Livewire),
@@ -82,8 +113,30 @@ domain, ditambah info tech stack:
   namespace REST di `/wp-json/` (fallback `?rest_route=/`, mis.
   `wc/*` WooCommerce, `yoast/*`, `elementor/*`, `contact-form-7/*`)
   dan aset `/wp-content/plugins/<slug>/` di homepage. Ini daftar
-  sebagian; daftar plugin lengkap + update menunggu **Fase 2**
-  (agent plugin di tiap situs).
+  sebagian dari luar; daftar lengkapnya dari agent Pantawlink (di
+  bawah).
+- **Grup manual + disabled site:** tiap situs bisa diberi label grup
+  (tombol Grup per kartu, bulk set grup via centang, atau saat tambah
+  situs) buat breakdown per grup. Situs bisa **dinonaktifkan**
+  (toggle per kartu / bulk via centang): tidak diprobe, keluar dari
+  KPI dan breakdown, tampil redup berlabel Nonaktif, ada filter
+  Nonaktif — cocok buat situs arsip/demo yang tidak perlu dialert.
+- **Agent Pantawlink (Fase 2):** di kartu situs WordPress, tombol
+  **Pasang Pantawlink** membuka dialog pairing: buat kode koneksi per
+  situs (kode asli hanya tampil sekali; registry hanya menyimpan
+  hash SHA-256-nya, yang sekaligus jadi kunci HMAC dua sisi),
+  instruksi install plugin dari direktori WordPress.org (target
+  publik, auto-update lewat wp.org) atau zip pilot yang bisa diunduh
+  dari board (`/api/pantawlink-zip`, terautentikasi), status agent
+  (belum terpasang/menunggu/terhubung/stale/terakhir terlihat/versi),
+  rotate + revoke token. Saat situs dicek, board menarik status agent
+  (HMAC-SHA256 atas timestamp+path, anti-replay 5 menit) dan kartu
+  menampilkan badge update core/plugin/theme, versi PHP +
+  peringatan EOL, versi agent, plugin aktif, backup terakhir, dan
+  cron overdue. **Agent gagal dihubungi tidak membuat situs DOWN** —
+  up/down tetap murni dari probe eksternal, agent ditandai stale.
+  Plugin-nya pasif (tidak phone-home); repo + rilisnya di
+  [IsmanID/pantawlink](https://github.com/IsmanID/pantawlink).
 - Probe budget 8 detik per situs, konkurensi 10, cap body 512 KB,
   redirect diikuti manual maks 5 hop. Hasil disimpan sebagai cache:
   halaman membuka cache dan cek ulang otomatis bila cache >10 menit
@@ -109,7 +162,7 @@ Portainer → Stacks → Add stack → **Repository**:
 - Repository URL: repo ini
 - Reference: `refs/heads/main`
 - Compose path: `docker-compose.yml`
-- Authentication: nyalakan (repo private), username + PAT GitHub
+- Authentication: hanya bila repo private; repo ini publik, jadi bisa tanpa auth
 
 Environment variables di Portainer:
 
@@ -129,8 +182,8 @@ jangan dibuka ke publik tanpa reverse proxy HTTPS.
 
 ## Deploy ke Vercel
 
-Repo ini private dan plan Hobby tidak bisa Git integration untuk repo
-private, jadi deploy lewat Vercel CLI dari folder repo:
+Deploy produksi lewat Vercel CLI dari folder repo (env tidak diubah
+oleh rilis; registry Sites + state auth persisten di Blob private):
 
 ```bash
 npm i -g vercel   # sekali saja

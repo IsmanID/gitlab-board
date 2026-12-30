@@ -31,6 +31,7 @@ const API = {
   '/api/sites/check': handlers.handleSitesCheck,
   '/api/wp': handlers.handleWp,           // alias lama
   '/api/wp/check': handlers.handleWpCheck,
+  '/api/pantawlink-zip': handlers.handlePantawlinkZip,
 };
 
 function readBody(req) {
@@ -49,7 +50,8 @@ function readBody(req) {
 
 function sendJson(res, out) {
   res.writeHead(out.status, out.headers);
-  res.end(JSON.stringify(out.json));
+  // Handler boleh balas binary (unduh zip Pantawlink), bukan cuma JSON.
+  res.end(out.body ? out.body : JSON.stringify(out.json));
 }
 
 const server = http.createServer(async (req, res) => {

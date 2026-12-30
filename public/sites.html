@@ -341,6 +341,53 @@
   .mini.del:hover{color:var(--fail);border-color:var(--fail)}
   .mini[disabled]{opacity:.55;cursor:wait}
 
+  /* ---------- sites fase 2: disabled/grup/breakdown/agent ---------- */
+  .card[data-wp="disabled"]::before{background:var(--skip)}
+  .card.site-disabled{opacity:.55}
+  .card.site-disabled:hover{opacity:.8}
+  .badge.b-disabled{background:var(--skip-soft);color:var(--skip);text-transform:none;letter-spacing:0}
+  .badge.b-group{background:#e8f0fe;color:#1a56db;text-transform:none;letter-spacing:0}
+  .badge.b-upd{background:var(--pend-soft);color:var(--pend);text-transform:none;letter-spacing:0}
+  .badge.b-agent{background:var(--ok-soft);color:var(--ok);text-transform:none;letter-spacing:0}
+  .badge.b-agent-stale{background:var(--fail-soft);color:var(--fail);text-transform:none;letter-spacing:0}
+  .badge.b-php-eol{background:var(--fail-soft);color:var(--fail);text-transform:none;letter-spacing:0}
+  .site-agent{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+  .site-agent b{color:var(--ink);font-weight:600}
+  .wp-breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));
+    gap:12px;margin:-6px 0 14px}
+  .wp-break{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    box-shadow:var(--shadow-sm);padding:12px 16px}
+  .wp-break h3{margin:0 0 8px;font-size:12.5px;font-weight:700;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.06em}
+  .wp-break .row{display:flex;gap:6px;flex-wrap:wrap}
+  .wp-break .chip .n{font-variant-numeric:tabular-nums}
+  .wp-bulkbar{background:var(--accent-soft);border:1px solid var(--border);
+    border-radius:var(--r);padding:10px 14px;display:flex;gap:8px;align-items:center;
+    flex-wrap:wrap;margin:0 0 12px;font-size:13.5px}
+  .wp-bulkbar[hidden]{display:none}
+  .wp-bulkbar input[type="text"]{font:inherit;font-size:13.5px;color:var(--ink);
+    background:var(--surface);border:1px solid var(--border);border-radius:8px;
+    padding:7px 10px;min-height:36px;width:min(190px,100%)}
+  .wp-bulkbar input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .agent-card{max-width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);
+    overflow:auto;text-align:left}
+  .agent-card h3{margin:0 0 6px;font-size:17px}
+  .agent-card .sub2{color:var(--muted);font-size:13.5px;margin:0 0 12px;line-height:1.55}
+  .agent-card ol{margin:0 0 12px;padding-left:20px;font-size:13.5px;line-height:1.65;color:var(--ink)}
+  .agent-code{display:flex;gap:8px;align-items:stretch;margin:10px 0}
+  .agent-code code{flex:1;background:var(--bg);border:1px dashed var(--border-strong);
+    border-radius:9px;padding:10px 12px;font-size:13px;overflow-wrap:anywhere;
+    display:flex;align-items:center}
+  .agent-status{font-size:13.5px;border-radius:9px;padding:10px 14px;margin:0 0 12px;
+    background:var(--bg);color:var(--muted);line-height:1.55}
+  .agent-status b{color:var(--ink)}
+  .agent-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .agent-actions .sp{flex:1}
+  .group-input{width:100%;font:inherit;font-size:14px;color:var(--ink);
+    background:var(--bg);border:1px solid var(--border);border-radius:9px;
+    padding:9px 12px;margin:4px 0 12px}
+  .group-input:focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--surface)}
+
   /* ---------- report ---------- */
   .report-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
   .seg{display:inline-flex;background:var(--surface);border:1px solid var(--border);
@@ -529,7 +576,7 @@
     <div class="wp-head">
       <div>
         <h2>Monitoring Sites</h2>
-        <p class="sub">Semua situs dalam satu papan: up/down, HTTP code, latency, sisa hari SSL, tech stack terdeteksi dari luar — dan kalau WordPress, plugin yang terekspos. Daftar plugin lengkap menyusul di Fase 2 (agent).</p>
+        <p class="sub">Semua situs dalam satu papan: up/down, HTTP code, latency, sisa hari SSL, tech stack, grup manual, dan breakdown up per stack/grup. Situs WordPress bisa dipasangi agent Pantawlink buat data lengkap dari dalam: update core/plugin/theme, PHP, backup, cron.</p>
       </div>
       <div class="wp-actions">
         <button class="btn danger" id="wpDeleteSelected" type="button" hidden>Hapus terpilih</button>
@@ -537,6 +584,7 @@
       </div>
     </div>
     <div class="kpis" id="wpKpis"></div>
+    <div class="wp-breakdown" id="wpBreakdown"></div>
     <div class="wp-msg" id="wpMsg" role="status" aria-live="polite"></div>
     <div class="wp-collapse">
       <button class="btn wp-collapse-btn" id="wpFormsToggle" type="button"
@@ -552,6 +600,7 @@
         <p class="hint">Nama opsional; URL boleh tanpa https://.</p>
         <label>Nama <input type="text" id="wpAddName" placeholder="mis. Samurai Koi" autocomplete="off"></label>
         <label>URL / domain <input type="text" id="wpAddUrl" placeholder="contoh.com" autocomplete="off" required></label>
+        <label>Grup (opsional) <input type="text" id="wpAddGroup" placeholder="mis. Klien A" autocomplete="off"></label>
         <button class="btn primary" type="submit">Tambah &amp; cek</button>
       </form>
       <form class="wp-form" id="wpBulkForm" style="animation-delay:60ms">
@@ -568,6 +617,14 @@
       <span class="lbl" style="font-size:13px;color:var(--muted);font-weight:500">Filter:</span>
       <span id="wpChips" style="display:contents"></span>
       <input class="wp-search" id="wpSearch" type="search" placeholder="Cari nama / domain…" aria-label="Cari situs">
+    </div>
+    <div class="wp-bulkbar" id="wpBulkBar" hidden>
+      <b id="wpBulkCount"></b>
+      <button class="mini" type="button" id="wpBulkDisable">Nonaktifkan</button>
+      <button class="mini" type="button" id="wpBulkEnable">Aktifkan</button>
+      <input type="text" id="wpBulkGroup" placeholder="Nama grup…" aria-label="Nama grup untuk situs terpilih" autocomplete="off">
+      <button class="mini" type="button" id="wpBulkSetGroup">Set grup</button>
+      <button class="mini" type="button" id="wpBulkClear">Batal pilih</button>
     </div>
     <div id="wpArea"></div>
     <div class="empty" id="wpEmpty" hidden>
@@ -592,6 +649,47 @@
     <div class="confirm-actions">
       <button class="btn" id="confirmCancel" type="button">Batal</button>
       <button class="btn" id="confirmOk" type="button">Ya</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-overlay" id="agentDlg" hidden>
+  <div class="confirm-card agent-card" role="dialog" aria-modal="true"
+       aria-labelledby="agentTitle">
+    <h3 id="agentTitle">Pasang Pantawlink</h3>
+    <p class="sub2" id="agentSub"></p>
+    <div class="agent-status" id="agentStatus"></div>
+    <div id="agentCodeBox"></div>
+    <ol>
+      <li>Install plugin <b>Pantawlink</b> di situs ini: dari direktori WordPress
+        (Plugins → Add New → cari “Pantawlink”) — atau unduh zip pilot di bawah
+        lalu Plugins → Add New → Upload Plugin.</li>
+      <li>Aktifkan plugin, buka <b>Settings → Pantawlink</b> di wp-admin.</li>
+      <li>Isi Board URL dengan alamat board ini, tempel kode koneksi, simpan,
+        lalu klik <b>Test connection</b>.</li>
+      <li>Balik ke sini, klik <b>↻ Cek</b> di kartu situs — badge update/PHP/agent muncul.</li>
+    </ol>
+    <p class="sub2">Kode koneksi hanya ditampilkan sekali dan board cuma menyimpan
+      hash-nya. Plugin pasif (tidak phone-home) dan auto-update lewat WordPress.org.</p>
+    <div class="agent-actions">
+      <a class="btn" id="agentZip" href="/api/pantawlink-zip" download>⬇ Unduh zip Pantawlink</a>
+      <button class="btn" id="agentGenerate" type="button">Buat kode koneksi</button>
+      <button class="btn danger" id="agentRevoke" type="button" hidden>Cabut token</button>
+      <span class="sp"></span>
+      <button class="btn primary" id="agentClose" type="button">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-overlay" id="groupDlg" hidden>
+  <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="groupTitle">
+    <h3 id="groupTitle">Grup situs</h3>
+    <p id="groupMsg"></p>
+    <input class="group-input" id="groupInput" type="text" maxlength="80"
+      placeholder="mis. Klien A (kosongkan untuk tanpa grup)" autocomplete="off">
+    <div class="confirm-actions">
+      <button class="btn" id="groupCancel" type="button">Batal</button>
+      <button class="btn primary" id="groupOk" type="button">Simpan grup</button>
     </div>
   </div>
 </div>
@@ -1100,11 +1198,14 @@ document.querySelectorAll('.seg button').forEach(b => {
 
 /* ---------- sites ---------- */
 let wpData = null, wpAt = null;
-let wpFilter = 'all';           // all | up | down | wordpress | stack:<nama>
+// all | up | down | wordpress | disabled | stack:<nama> | pstack:<nama> | group:<nama>
+let wpFilter = 'all';
 let wpQuery = '';
 let wpBusy = false;
 const wpChecking = new Set();   // id situs yang sedang dicek ulang
-const wpSelected = new Set();   // id situs terpilih untuk hapus massal
+const wpSelected = new Set();   // id situs terpilih (bulk: hapus/disabled/grup)
+let agentSiteId = null;         // situs yang dialog Pantawlink-nya terbuka
+let agentCodeOnce = null;       // kode koneksi sekali tampil (tidak disimpan)
 
 function setFormsOpen(open){
   $('wpFormsToggle').setAttribute('aria-expanded', String(open));
@@ -1130,11 +1231,12 @@ function wpMsg(text, ok){
 function wpIsStale(){
   if (!wpData || !wpData.sites.length) return false;
   const staleMs = wpData.stale_ms || 600000;
-  return wpData.sites.some(s => !s.last ||
+  // Situs nonaktif tidak diprobe, jadi tidak ikut memicu cek otomatis.
+  return wpData.sites.some(s => !s.disabled && (!s.last ||
     // Cache dari versi probe lama (mis. bug down-semua) = basi,
     // wajib probe ulang otomatis, jangan ditampilkan apa adanya.
     (wpData.probe_version && s.last.probe_version !== wpData.probe_version) ||
-    Date.now() - new Date(s.last.checked_at) > staleMs);
+    Date.now() - new Date(s.last.checked_at) > staleMs));
 }
 function wpIsOldProbe(s){
   return !!(s.last && wpData && wpData.probe_version &&
@@ -1152,19 +1254,124 @@ function sslBadge(last){
   return '<span class="badge ' + cls + '" title="' + esc(title) + '">' +
     esc(label) + (last.ssl_valid === false ? ' ⚠' : '') + '</span>';
 }
+/* Stack utama = stack pertama yang bukan platform/CDN di depan situs
+   (sama dengan primaryStack di server, buat breakdown + filternya). */
+const WP_PLATFORMS = ['Vercel','Netlify','Cloudflare','LiteSpeed'];
+function wpPrimaryStack(s){
+  const stack = s.last && Array.isArray(s.last.stack) ? s.last.stack : [];
+  const main = stack.find(t => t && t.name && !WP_PLATFORMS.includes(t.name));
+  return main ? main.name : 'Tidak terdeteksi';
+}
+/* Tanggal EOL PHP (php.net/supported-versions). Warning bila sudah
+   EOL atau <6 bulan lagi. */
+const PHP_EOL = {'7.4':'2022-11-28','8.0':'2023-11-26','8.1':'2024-12-31',
+  '8.2':'2026-12-31','8.3':'2027-12-31','8.4':'2028-12-31','8.5':'2029-12-31'};
+function phpEolState(version){
+  if (!version) return null;
+  const minor = String(version).split('.').slice(0, 2).join('.');
+  const eol = PHP_EOL[minor];
+  if (!eol) return null;
+  const days = Math.floor((new Date(eol + 'T00:00:00Z') - Date.now()) / 86400e3);
+  return {minor, eol, days, state: days < 0 ? 'eol' : days < 183 ? 'soon' : 'ok'};
+}
+function agentState(s){
+  const a = s.agent;
+  if (!a || !a.paired) return 'none';
+  if (a.last_error_at && (!a.last_seen_at || a.last_error_at > a.last_seen_at)) {
+    return 'stale';
+  }
+  if (a.last_seen_at) return 'connected';
+  return 'waiting';
+}
+function agentBadges(s){
+  const a = s.agent;
+  if (!a || !a.paired) return '';
+  const state = agentState(s);
+  const st = a.status;
+  const out = [];
+  if (state === 'connected' && st) {
+    out.push('<span class="badge b-agent" title="Agent Pantawlink terhubung' +
+      (a.last_seen_at ? ' · terakhir terlihat ' + esc(ago(a.last_seen_at)) : '') +
+      '">Pantawlink ' + esc(st.pantawlink_version || '') + '</span>');
+    if (st.wordpress && st.wordpress.update && st.wordpress.update.available) {
+      out.push('<span class="badge b-upd" title="Update WordPress core tersedia">' +
+        'Core → ' + esc(st.wordpress.update.version || '?') + '</span>');
+    }
+    if (st.plugin_updates > 0) {
+      out.push('<span class="badge b-upd">' + st.plugin_updates +
+        ' plugin update</span>');
+    }
+    if (st.theme && st.theme.update && st.theme.update.available) {
+      out.push('<span class="badge b-upd">Theme update</span>');
+    }
+    const php = st.php && st.php.version;
+    if (php) {
+      const eol = phpEolState(php);
+      if (eol && eol.state !== 'ok') {
+        out.push('<span class="badge b-php-eol" title="PHP ' + esc(eol.minor) +
+          (eol.state === 'eol' ? ' sudah EOL sejak ' : ' EOL ') + esc(eol.eol) +
+          '">PHP ' + esc(php) + ' ⚠ ' +
+          (eol.state === 'eol' ? 'EOL' : 'EOL ' + eol.days + ' hari') + '</span>');
+      } else {
+        out.push('<span class="badge b-stack">PHP ' + esc(php) + '</span>');
+      }
+    }
+  } else if (state === 'stale') {
+    out.push('<span class="badge b-agent-stale" title="' +
+      esc(a.last_error || 'Agent gagal dihubungi') + '">Agent stale' +
+      (a.last_seen_at ? ' · terlihat ' + esc(ago(a.last_seen_at)) : '') + '</span>');
+  } else {
+    out.push('<span class="badge b-unknown">Pantawlink menunggu pairing</span>');
+  }
+  return out.join('');
+}
+function agentLine(s){
+  const a = s.agent;
+  if (!a || !a.paired || !a.status || agentState(s) === 'waiting') return '';
+  const st = a.status;
+  const bits = [];
+  if (st.plugins) {
+    const active = st.plugins.filter(pl => pl.active).length;
+    bits.push('Plugin <b>' + active + ' aktif</b>/' + st.plugins.length);
+  }
+  if (st.theme && st.theme.name) {
+    bits.push('Theme <b>' + esc(st.theme.name) +
+      (st.theme.version ? ' ' + esc(st.theme.version) : '') + '</b>');
+  }
+  if (st.backup) {
+    bits.push('Backup <b>' + esc(st.backup.plugin) + '</b>' +
+      (st.backup.last_backup_at
+        ? ' · ' + esc(ago(st.backup.last_backup_at)) : ' · waktu tidak terbaca'));
+  }
+  if (st.cron && st.cron.overdue_count > 0) {
+    bits.push('Cron overdue <b>' + st.cron.overdue_count + '</b>');
+  }
+  if (st.admin_users != null) bits.push('Admin <b>' + st.admin_users + '</b>');
+  return bits.length
+    ? '<div class="site-agent">Agent: ' + bits.join(' · ') + '</div>' : '';
+}
 function wpCard(s, i){
   const l = s.last;
   const oldProbe = wpIsOldProbe(s);
-  const state = !l || oldProbe ? 'unknown' : !l.up ? 'down' : 'up';
+  const disabled = !!s.disabled;
+  const state = disabled ? 'disabled'
+    : !l || oldProbe ? 'unknown' : !l.up ? 'down' : 'up';
   const badges = [];
+  if (disabled) badges.push('<span class="badge b-disabled">Nonaktif</span>');
+  if (s.group) {
+    badges.push('<span class="badge b-group" title="Grup manual">' +
+      esc(s.group) + '</span>');
+  }
   if (!l) badges.push('<span class="badge b-unknown">belum dicek</span>');
   else if (oldProbe) {
     // Hasil probe versi lama tidak dipercaya: jangan tampilkan Down palsu.
     badges.push('<span class="badge b-unknown">perlu cek ulang</span>');
   } else {
-    badges.push(l.up
-      ? '<span class="badge b-up"><span class="dot d-success"></span>Up</span>'
-      : '<span class="badge b-down"><span class="dot d-failed"></span>Down</span>');
+    if (!disabled) {
+      badges.push(l.up
+        ? '<span class="badge b-up"><span class="dot d-success"></span>Up</span>'
+        : '<span class="badge b-down"><span class="dot d-failed"></span>Down</span>');
+    }
     const stack = Array.isArray(l.stack) ? l.stack : [];
     if (l.is_wordpress && !stack.some(t => t.name === 'WordPress')) {
       badges.push('<span class="badge b-wp">WordPress' +
@@ -1182,12 +1389,14 @@ function wpCard(s, i){
     if (l.woocommerce && !stack.some(t => t.name === 'WooCommerce')) {
       badges.push('<span class="badge b-woo">WooCommerce</span>');
     }
-    badges.push(sslBadge(l));
+    if (!disabled) badges.push(sslBadge(l));
   }
+  if (!disabled) badges.push(agentBadges(s));
   const meta = [];
   if (l && !oldProbe && l.http_status) meta.push('<span>HTTP <b>' + l.http_status + '</b></span>');
   if (l && !oldProbe && l.latency_ms != null) meta.push('<span>Latency <b>' + l.latency_ms + ' ms</b></span>');
   if (l) meta.push('<span>Dicek ' + ago(l.checked_at) + '</span>');
+  if (disabled) meta.push('<span>tidak diprobe, di luar KPI</span>');
   const techBits = [];
   if (l && !oldProbe && l.server) techBits.push('Server <b>' + esc(l.server) + '</b>');
   if (l && !oldProbe && l.powered_by) {
@@ -1195,13 +1404,20 @@ function wpCard(s, i){
   }
   const techLine = techBits.length
     ? '<div class="site-tech">' + techBits.join(' · ') + '</div>' : '';
+  const agentPlugins = s.agent && s.agent.status && s.agent.status.plugins;
   const plugins = l && !oldProbe && Array.isArray(l.plugins) ? l.plugins : [];
-  const pluginLine = l && l.is_wordpress && !oldProbe
-    ? '<div class="site-plugins">Plugin terdeteksi: ' +
-      (plugins.length
-        ? '<b>' + plugins.map(pl => esc(pl.name)).join(', ') + '</b>'
-        : 'tidak ada yang terekspos dari luar') +
-      '</div>' : '';
+  const pluginLine = agentPlugins && agentPlugins.length
+    ? '<div class="site-plugins">Plugin (agent): <b>' +
+      agentPlugins.filter(pl => pl.active).map(pl => esc(pl.name) +
+        (pl.version ? ' ' + esc(pl.version) : '') +
+        (pl.update && pl.update.available ? ' ↑' : '')).join(', ') +
+      '</b></div>'
+    : l && l.is_wordpress && !oldProbe
+      ? '<div class="site-plugins">Plugin terdeteksi: ' +
+        (plugins.length
+          ? '<b>' + plugins.map(pl => esc(pl.name)).join(', ') + '</b>'
+          : 'tidak ada yang terekspos dari luar') +
+        '</div>' : '';
   const hist = Array.isArray(s.history) ? s.history.slice(-20) : [];
   const histLine = hist.length > 1
     ? '<div class="site-hist" title="Riwayat ' + hist.length + ' cek terakhir">' +
@@ -1211,7 +1427,11 @@ function wpCard(s, i){
   const finalNote = l && l.final_url && l.final_url.replace(/\/$/, '') !== s.url
     ? '<div class="path" title="' + esc(l.final_url) + '">→ ' + esc(l.final_url) + '</div>' : '';
   const checking = wpChecking.has(s.id);
+  const isWp = !!(l && l.is_wordpress) || !!(s.agent && s.agent.paired);
+  const agentLabel = agentState(s) === 'connected' ? 'Pantawlink ✓'
+    : agentState(s) === 'none' ? 'Pasang Pantawlink' : 'Pantawlink…';
   return '<article class="card enter' + (checking ? ' checking' : '') +
+    (disabled ? ' site-disabled' : '') +
     '" data-wp="' + state + '" style="animation-delay:' + Math.min(i*36, 360) + 'ms">' +
     '<div><div class="card-top"><div style="min-width:0">' +
       '<h3><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a></h3>' +
@@ -1219,8 +1439,11 @@ function wpCard(s, i){
     '</div></div>' +
     '<div class="badges" style="margin-top:10px">' + badges.join('') + '</div></div>' +
     (meta.length ? '<div class="wp-meta">' + meta.join('') + '</div>' : '') +
-    techLine + pluginLine + histLine +
-    (l && !oldProbe && l.error ? '<div class="wp-err">' + esc(l.error) + '</div>' : '') +
+    techLine + agentLine(s) + pluginLine + histLine +
+    (l && !oldProbe && !disabled && l.error ? '<div class="wp-err">' + esc(l.error) + '</div>' : '') +
+    (!disabled && s.agent && s.agent.last_error && agentState(s) === 'stale'
+      ? '<div class="wp-err">' + esc(s.agent.last_error) +
+        ' (situs tetap dinilai dari probe eksternal)</div>' : '') +
     '<div class="wp-foot">' +
       '<label class="site-sel"><input type="checkbox" data-wp-sel="' + esc(s.id) + '"' +
         (wpSelected.has(s.id) ? ' checked' : '') + '> Pilih</label>' +
@@ -1228,9 +1451,18 @@ function wpCard(s, i){
       (l && l.is_wordpress
         ? '<a href="' + esc(s.url) + '/wp-admin" target="_blank" rel="noopener">wp-admin</a>' : '') +
       '<span class="sp"></span>' +
-      '<button class="mini" type="button" data-wp-check="' + esc(s.id) + '"' +
-        (checking || wpBusy ? ' disabled' : '') + '>' +
-        (checking ? 'Mengecek…' : '↻ Cek') + '</button>' +
+      (isWp && !disabled
+        ? '<button class="mini" type="button" data-wp-agent="' + esc(s.id) + '"' +
+          (wpBusy ? ' disabled' : '') + '>' + agentLabel + '</button>' : '') +
+      '<button class="mini" type="button" data-wp-group="' + esc(s.id) + '"' +
+        (wpBusy ? ' disabled' : '') + '>Grup</button>' +
+      '<button class="mini" type="button" data-wp-toggle="' + esc(s.id) + '"' +
+        (wpBusy ? ' disabled' : '') + '>' +
+        (disabled ? 'Aktifkan' : 'Nonaktifkan') + '</button>' +
+      (disabled ? ''
+        : '<button class="mini" type="button" data-wp-check="' + esc(s.id) + '"' +
+          (checking || wpBusy ? ' disabled' : '') + '>' +
+          (checking ? 'Mengecek…' : '↻ Cek') + '</button>') +
       '<button class="mini del" type="button" data-wp-del="' + esc(s.id) + '"' +
         (wpBusy ? ' disabled' : '') + '>Hapus</button>' +
     '</div></article>';
@@ -1238,47 +1470,73 @@ function wpCard(s, i){
 function renderWp(){
   if (!wpData) return;
   const sites = wpData.sites;
-  const sum = wpData.summary;
+  const sum = wpData.summary || {};
+  const active = sites.filter(s => !s.disabled);
+  const checked = active.filter(s => s.last && !wpIsOldProbe(s));
+  const up = sum.up != null ? sum.up : checked.filter(s => s.last.up).length;
+  const totalChecked = sum.checked != null ? sum.checked : checked.length;
   const defs = [
-    ['k-total','Total situs', sum.total],
-    ['k-ok','Up', sum.up != null ? sum.up
-      : sites.filter(x => x.last && x.last.up).length],
-    ['k-fail','Down', sum.down],
-    ['k-run','SSL <30 hari', sum.ssl_critical],
+    ['k-ok', 'Up / total dicek', up + '/' + totalChecked],
+    ['k-fail', 'Down', sum.down != null ? sum.down
+      : checked.filter(s => !s.last.up).length],
+    ['k-total', 'Situs aktif', (sum.total != null ? sum.total : active.length) +
+      (sum.disabled ? ' (+' + sum.disabled + ' nonaktif)' : '')],
+    ['k-run', 'SSL <30 hari', sum.ssl_critical || 0],
   ];
-  const wrap = $('wpKpis');
-  if (!wrap.children.length) {
-    wrap.innerHTML = defs.map((d,i) =>
-      '<div class="kpi ' + d[0] + '" style="animation-delay:' + (i*55) + 'ms">' +
-      '<div class="num" data-wpkpi="' + d[0] + '">0</div>' +
-      '<div class="lbl">' + d[1] + '</div></div>').join('');
-  }
-  defs.forEach(d => countUp(wrap.querySelector('[data-wpkpi="' + d[0] + '"]'), d[2]));
+  $('wpKpis').innerHTML = defs.map((d, i) =>
+    '<div class="kpi ' + d[0] + '" style="animation-delay:' + (i*55) + 'ms">' +
+    '<div class="num">' + esc(String(d[2])) + '</div>' +
+    '<div class="lbl">' + esc(d[1]) + '</div></div>').join('');
+
+  /* Breakdown up per tech stack DAN per grup manual (klik = filter).
+     Situs nonaktif tidak dihitung (server sudah mengecualikannya). */
+  const breakRow = (title, rows, prefix) =>
+    '<div class="wp-break"><h3>' + esc(title) + '</h3><div class="row">' +
+    (rows && rows.length
+      ? rows.map(r => {
+          const key = prefix + r.name;
+          return '<button class="chip" aria-pressed="' + (wpFilter === key) +
+            '" data-wpf="' + esc(key) + '" title="Filter ' + esc(r.name) + '">' +
+            esc(r.name) + '<span class="n">' + r.up + '/' + r.total +
+            ' up</span></button>';
+        }).join('')
+      : '<span style="color:var(--faint);font-size:13px">Belum ada data cek.</span>') +
+    '</div></div>';
+  $('wpBreakdown').innerHTML =
+    breakRow('Up per tech stack', sum.breakdown_stack, 'pstack:') +
+    breakRow('Up per grup', sum.breakdown_group, 'group:');
 
   const counts = {
     all: sites.length,
-    up: sites.filter(s => s.last && s.last.up).length,
-    down: sites.filter(s => s.last && !s.last.up && !wpIsOldProbe(s)).length,
-    wordpress: sites.filter(s => s.last && s.last.is_wordpress).length,
+    up: checked.filter(s => s.last.up).length,
+    down: checked.filter(s => !s.last.up).length,
+    wordpress: active.filter(s => s.last && s.last.is_wordpress).length,
+    disabled: sites.filter(s => s.disabled).length,
   };
   // Chip per tech stack yang benar-benar terdeteksi (selain WordPress,
-  // sudah ada chip-nya sendiri).
+  // sudah ada chip-nya sendiri). Situs nonaktif tidak dihitung.
   const stackCounts = {};
-  sites.forEach(s => (s.last && Array.isArray(s.last.stack) ? s.last.stack : [])
+  active.forEach(s => (s.last && Array.isArray(s.last.stack) ? s.last.stack : [])
     .forEach(t => { if (t.name !== 'WordPress') {
       stackCounts[t.name] = (stackCounts[t.name] || 0) + 1;
     } }));
   const chipDefs = [
     ['all','Semua'], ['up','Up'], ['down','Down'], ['wordpress','WordPress'],
     ...Object.keys(stackCounts).sort().map(n => ['stack:' + n, n]),
+    ['disabled','Nonaktif'],
   ];
   $('wpChips').innerHTML = chipDefs.map(([k, label]) =>
     '<button class="chip" aria-pressed="' + (wpFilter === k) + '" data-wpf="' + esc(k) + '">' +
     esc(label) + '<span class="n">' +
     (k.startsWith('stack:') ? stackCounts[k.slice(6)] : counts[k]) +
     '</span></button>').join('');
-  document.querySelectorAll('#wpChips .chip').forEach(c =>
-    c.addEventListener('click', () => { wpFilter = c.dataset.wpf; renderWp(); }));
+  document.querySelectorAll('[data-wpf]').forEach(c =>
+    c.addEventListener('click', () => {
+      // Klik chip breakdown yang sedang aktif = lepas filter.
+      wpFilter = wpFilter === c.dataset.wpf && c.closest('.wp-break')
+        ? 'all' : c.dataset.wpf;
+      renderWp();
+    }));
 
   // Bersihkan pilihan yang situsnya sudah tidak ada.
   [...wpSelected].forEach(id => {
@@ -1288,27 +1546,45 @@ function renderWp(){
   delBtn.hidden = wpSelected.size === 0;
   delBtn.textContent = 'Hapus ' + wpSelected.size + ' terpilih';
   delBtn.disabled = wpBusy;
-  $('wpCheckAll').disabled = wpBusy || !sites.length;
+  $('wpCheckAll').disabled = wpBusy || !active.length;
+  const bulkBar = $('wpBulkBar');
+  bulkBar.hidden = wpSelected.size === 0;
+  $('wpBulkCount').textContent = wpSelected.size + ' situs terpilih:';
+  bulkBar.querySelectorAll('button,input').forEach(el => { el.disabled = wpBusy; });
 
   const q = wpQuery.trim().toLowerCase();
   const vis = sites.filter(s => {
-    if (wpFilter === 'up' && !(s.last && s.last.up)) return false;
-    if (wpFilter === 'down' && !(s.last && !s.last.up && !wpIsOldProbe(s))) return false;
-    if (wpFilter === 'wordpress' && !(s.last && s.last.is_wordpress)) return false;
+    if (wpFilter === 'up' && !(!s.disabled && s.last && s.last.up)) return false;
+    if (wpFilter === 'down' &&
+        !(!s.disabled && s.last && !s.last.up && !wpIsOldProbe(s))) return false;
+    if (wpFilter === 'wordpress' &&
+        !(!s.disabled && s.last && s.last.is_wordpress)) return false;
+    if (wpFilter === 'disabled' && !s.disabled) return false;
     if (wpFilter.startsWith('stack:') &&
-        !(s.last && Array.isArray(s.last.stack) &&
+        !(!s.disabled && s.last && Array.isArray(s.last.stack) &&
           s.last.stack.some(t => t.name === wpFilter.slice(6)))) return false;
+    if (wpFilter.startsWith('pstack:') &&
+        !(!s.disabled && s.last && wpPrimaryStack(s) === wpFilter.slice(7))) {
+      return false;
+    }
+    if (wpFilter.startsWith('group:')) {
+      const g = (s.group && s.group.trim()) || 'Tanpa grup';
+      if (s.disabled || !s.last || g !== wpFilter.slice(6)) return false;
+    }
     if (q) {
-      const hay = (s.name + ' ' + s.url + ' ' +
+      const agentPlugins = s.agent && s.agent.status && s.agent.status.plugins
+        ? s.agent.status.plugins.map(pl => pl.name) : [];
+      const hay = (s.name + ' ' + s.url + ' ' + (s.group || '') + ' ' +
         (s.last ? [s.last.server, s.last.powered_by,
           ...(Array.isArray(s.last.stack) ? s.last.stack.map(t => t.name) : []),
           ...(Array.isArray(s.last.plugins) ? s.last.plugins.map(pl => pl.name) : []),
-        ].filter(Boolean).join(' ') : '')).toLowerCase();
+        ].filter(Boolean).join(' ') : '') + ' ' +
+        agentPlugins.join(' ')).toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   }).sort((a, b) => {
-    const rank = s => !s.last ? 2 : !s.last.up ? 0
+    const rank = s => s.disabled ? 4 : !s.last ? 2 : !s.last.up ? 0
       : (s.last.ssl_days_left != null && s.last.ssl_days_left < 30) ? 1 : 3;
     return rank(a) - rank(b) || a.name.localeCompare(b.name);
   });
@@ -1326,6 +1602,12 @@ function renderWp(){
     b.addEventListener('click', () => checkWp(b.dataset.wpCheck)));
   document.querySelectorAll('[data-wp-del]').forEach(b =>
     b.addEventListener('click', () => deleteWp(b.dataset.wpDel)));
+  document.querySelectorAll('[data-wp-toggle]').forEach(b =>
+    b.addEventListener('click', () => toggleWpDisabled(b.dataset.wpToggle)));
+  document.querySelectorAll('[data-wp-group]').forEach(b =>
+    b.addEventListener('click', () => openGroupDlg(b.dataset.wpGroup)));
+  document.querySelectorAll('[data-wp-agent]').forEach(b =>
+    b.addEventListener('click', () => openAgentDlg(b.dataset.wpAgent)));
   document.querySelectorAll('[data-wp-sel]').forEach(c =>
     c.addEventListener('change', () => {
       if (c.checked) wpSelected.add(c.dataset.wpSel);
@@ -1340,6 +1622,7 @@ function applyWpData(data){
   $('updated').textContent = 'Diperbarui ' + clock(data.generated_at);
   hideBanner();
   renderWp();
+  if (agentSiteId && !$('agentDlg').hidden) renderAgentDlg();
 }
 async function loadWp(manual){
   if (!wpData) {
@@ -1392,9 +1675,16 @@ async function wpMutate(fn, busyText){
     renderWp();
   }
 }
+function wpAction(body, busyText){
+  return wpMutate(
+    () => fetchJSON('/api/sites', {method: 'POST', body, timeout: 60000}),
+    busyText);
+}
 async function checkWp(id, auto){
   if (id) wpChecking.add(id);
-  else if (wpData) wpData.sites.forEach(s => wpChecking.add(s.id));
+  else if (wpData) {
+    wpData.sites.filter(s => !s.disabled).forEach(s => wpChecking.add(s.id));
+  }
   const data = await wpMutate(
     () => fetchJSON('/api/sites/check', {
       method: 'POST', body: id ? {id} : {}, timeout: 180000,
@@ -1403,9 +1693,12 @@ async function checkWp(id, auto){
   wpChecking.clear();
   renderWp();
   if (data && !auto) {
-    wpMsg('Selesai cek ' + data.checked + ' situs: ' + data.summary.up +
-      ' up, ' + data.summary.down + ' down, ' + data.summary.wordpress +
-      ' WordPress, ' + data.summary.ssl_critical + ' SSL <30 hari.', true);
+    wpMsg('Selesai cek ' + data.checked + ' situs aktif: ' + data.summary.up +
+      '/' + data.summary.checked + ' up, ' + data.summary.down + ' down, ' +
+      data.summary.wordpress + ' WordPress, ' + data.summary.ssl_critical +
+      ' SSL <30 hari' +
+      (data.summary.disabled
+        ? ', ' + data.summary.disabled + ' nonaktif dilewati.' : '.'), true);
   }
 }
 async function deleteWp(id){
@@ -1422,6 +1715,212 @@ async function deleteWp(id){
     'Hapus situs');
   if (data) wpMsg('Situs dihapus dari monitoring.', true);
 }
+async function toggleWpDisabled(id){
+  const site = wpData && wpData.sites.find(s => s.id === id);
+  if (!site) return;
+  const disabled = !site.disabled;
+  const data = await wpAction(
+    {action: 'set_disabled', ids: [id], disabled},
+    disabled ? 'Nonaktifkan situs' : 'Aktifkan situs');
+  if (data) {
+    wpMsg(site.name + (disabled
+      ? ' dinonaktifkan — tidak diprobe dan keluar dari KPI/breakdown.'
+      : ' diaktifkan lagi.'), true);
+    if (!disabled) checkWp(id, true);
+  }
+}
+/* ---------- dialog grup manual ---------- */
+let groupSiteId = null;
+function openGroupDlg(id){
+  const site = wpData && wpData.sites.find(s => s.id === id);
+  if (!site) return;
+  groupSiteId = id;
+  $('groupMsg').textContent = 'Grup manual untuk ' + site.name +
+    ' (' + site.url + '). Dipakai di breakdown up per grup.';
+  $('groupInput').value = site.group || '';
+  const dlg = $('groupDlg');
+  dlg.hidden = false;
+  document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => dlg.classList.add('open')));
+  $('groupInput').focus();
+  $('groupInput').select();
+}
+function closeGroupDlg(){
+  const dlg = $('groupDlg');
+  dlg.classList.remove('open');
+  dlg.hidden = true;
+  document.body.style.overflow = '';
+  groupSiteId = null;
+}
+$('groupCancel').addEventListener('click', closeGroupDlg);
+$('groupDlg').addEventListener('click', e => {
+  if (e.target === $('groupDlg')) closeGroupDlg();
+});
+$('groupInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('groupOk').click();
+  if (e.key === 'Escape') closeGroupDlg();
+});
+$('groupOk').addEventListener('click', async () => {
+  if (!groupSiteId) return;
+  const group = $('groupInput').value.trim();
+  const id = groupSiteId;
+  closeGroupDlg();
+  const data = await wpAction(
+    {action: 'set_group', ids: [id], group}, 'Simpan grup');
+  if (data) wpMsg(group ? 'Grup disimpan: ' + group : 'Grup dikosongkan.', true);
+});
+/* ---------- dialog pairing Pantawlink ---------- */
+function renderAgentDlg(){
+  const site = wpData && wpData.sites.find(s => s.id === agentSiteId);
+  if (!site) return;
+  const a = site.agent;
+  const state = agentState(site);
+  $('agentTitle').textContent = 'Pantawlink — ' + site.name;
+  $('agentSub').textContent = site.url +
+    ' · plugin agent v' + ((wpData.pantawlink && wpData.pantawlink.version) || '0.1.0');
+  let status;
+  if (state === 'connected') {
+    status = '<b>Terhubung.</b> Terakhir terlihat ' + esc(ago(a.last_seen_at)) +
+      (a.status ? ' · agent v' + esc(a.status.pantawlink_version || '?') : '') +
+      (a.hint ? ' · kode berakhiran ' + esc(a.hint) : '');
+  } else if (state === 'stale') {
+    status = '<b>Agent stale.</b> ' + esc(a.last_error || 'Gagal dihubungi.') +
+      (a.last_seen_at ? ' Terakhir terlihat ' + esc(ago(a.last_seen_at)) + '.' : '') +
+      ' Situs tetap dinilai up/down dari probe eksternal.';
+  } else if (state === 'waiting') {
+    status = '<b>Menunggu pairing.</b> Kode koneksi sudah dibuat' +
+      (a.hint ? ' (berakhiran ' + esc(a.hint) + ')' : '') +
+      ' — tempel di Settings → Pantawlink situs ini, lalu klik ↻ Cek di kartu.';
+  } else {
+    status = '<b>Belum terpasang.</b> Buat kode koneksi, install plugin ' +
+      'Pantawlink di situs ini, lalu tempel kodenya di Settings → Pantawlink.';
+  }
+  $('agentStatus').innerHTML = status;
+  $('agentCodeBox').innerHTML = agentCodeOnce
+    ? '<p class="sub2" style="margin:0"><b>Kode koneksi (tampil sekali — ' +
+      'salin sekarang):</b></p><div class="agent-code"><code id="agentCode">' +
+      esc(agentCodeOnce) + '</code>' +
+      '<button class="btn" type="button" id="agentCopy">Salin</button></div>'
+    : '';
+  const copyBtn = $('agentCopy');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(agentCodeOnce);
+        copyBtn.textContent = 'Tersalin ✓';
+      } catch (_) {
+        const range = document.createRange();
+        range.selectNodeContents($('agentCode'));
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        copyBtn.textContent = 'Pilih lalu salin manual';
+      }
+    });
+  }
+  $('agentGenerate').textContent = state === 'none'
+    ? 'Buat kode koneksi' : 'Rotate kode koneksi';
+  $('agentGenerate').disabled = wpBusy;
+  $('agentRevoke').hidden = state === 'none';
+  $('agentRevoke').disabled = wpBusy;
+  if (wpData.pantawlink && wpData.pantawlink.zip_url) {
+    $('agentZip').href = wpData.pantawlink.zip_url;
+  }
+}
+function openAgentDlg(id){
+  agentSiteId = id;
+  agentCodeOnce = null;
+  renderAgentDlg();
+  const dlg = $('agentDlg');
+  dlg.hidden = false;
+  document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => dlg.classList.add('open')));
+  $('agentClose').focus();
+}
+function closeAgentDlg(){
+  const dlg = $('agentDlg');
+  dlg.classList.remove('open');
+  dlg.hidden = true;
+  document.body.style.overflow = '';
+  agentSiteId = null;
+  agentCodeOnce = null; // kode sekali tampil dibuang dari memori UI
+}
+$('agentClose').addEventListener('click', closeAgentDlg);
+$('agentDlg').addEventListener('click', e => {
+  if (e.target === $('agentDlg')) closeAgentDlg();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('agentDlg').hidden) closeAgentDlg();
+});
+$('agentGenerate').addEventListener('click', async () => {
+  if (!agentSiteId) return;
+  const site = wpData.sites.find(s => s.id === agentSiteId);
+  if (site && site.agent && site.agent.paired) {
+    const ok = await askConfirm({
+      title: 'Rotate kode koneksi?',
+      message: 'Kode lama langsung tidak berlaku. Kamu harus menempel kode ' +
+        'baru di Settings → Pantawlink situs ini supaya agent terhubung lagi.',
+      confirmLabel: 'Rotate kode', danger: true,
+    });
+    if (!ok) return;
+  }
+  const data = await wpAction(
+    {action: 'agent_generate', id: agentSiteId}, 'Buat kode koneksi');
+  if (data && data.connection_code) {
+    agentCodeOnce = data.connection_code;
+    renderAgentDlg();
+    wpMsg('Kode koneksi dibuat — salin sekarang, hanya tampil sekali.', true);
+  }
+});
+$('agentRevoke').addEventListener('click', async () => {
+  if (!agentSiteId) return;
+  const ok = await askConfirm({
+    title: 'Cabut token Pantawlink?',
+    message: 'Board tidak akan bisa menarik status agent situs ini lagi ' +
+      'sampai kode koneksi baru dibuat dan ditempel di situs.',
+    confirmLabel: 'Cabut token', danger: true,
+  });
+  if (!ok) return;
+  agentCodeOnce = null;
+  const data = await wpAction(
+    {action: 'agent_revoke', id: agentSiteId}, 'Cabut token');
+  if (data) {
+    renderAgentDlg();
+    wpMsg('Token Pantawlink dicabut.', true);
+  }
+});
+/* ---------- bulk: disabled + grup ---------- */
+$('wpBulkDisable').addEventListener('click', async () => {
+  const ids = [...wpSelected];
+  const data = await wpAction(
+    {action: 'set_disabled', ids, disabled: true}, 'Nonaktifkan terpilih');
+  if (data) wpMsg(ids.length + ' situs dinonaktifkan.', true);
+});
+$('wpBulkEnable').addEventListener('click', async () => {
+  const ids = [...wpSelected];
+  const data = await wpAction(
+    {action: 'set_disabled', ids, disabled: false}, 'Aktifkan terpilih');
+  if (data) {
+    wpMsg(ids.length + ' situs diaktifkan lagi.', true);
+    checkWp(null, true);
+  }
+});
+$('wpBulkSetGroup').addEventListener('click', async () => {
+  const ids = [...wpSelected];
+  const group = $('wpBulkGroup').value.trim();
+  const data = await wpAction(
+    {action: 'set_group', ids, group}, 'Set grup terpilih');
+  if (data) {
+    wpMsg(ids.length + ' situs ' +
+      (group ? 'masuk grup ' + group + '.' : 'dikeluarkan dari grup.'), true);
+  }
+});
+$('wpBulkClear').addEventListener('click', () => {
+  wpSelected.clear();
+  renderWp();
+});
 $('wpCheckAll').addEventListener('click', () => checkWp(null));
 $('wpDeleteSelected').addEventListener('click', async () => {
   const ids = wpData.sites.filter(s => wpSelected.has(s.id)).map(s => s.id);
@@ -1457,13 +1956,15 @@ $('wpAddForm').addEventListener('submit', async e => {
   const data = await wpMutate(
     () => fetchJSON('/api/sites', {
       method: 'POST',
-      body: {name: $('wpAddName').value.trim(), url},
+      body: {name: $('wpAddName').value.trim(), url,
+        group: $('wpAddGroup').value.trim()},
       timeout: 30000,
     }),
     'Tambah situs');
   if (data) {
     if (data.added) {
       $('wpAddName').value = ''; $('wpAddUrl').value = '';
+      $('wpAddGroup').value = '';
       wpMsg('Situs ditambah dan sudah dicek.', true);
     } else {
       wpMsg('Tidak ditambah: ' +
@@ -1489,8 +1990,9 @@ $('wpBulkForm').addEventListener('submit', async e => {
         (data.skipped.length > 3 ? '; …' : '') + ').'
       : '';
     wpMsg('Import selesai: ' + data.added + ' situs baru dicek — total ' +
-      data.summary.up + ' up, ' + data.summary.down + ' down, ' +
-      data.summary.wordpress + ' WordPress.' + skipped, true);
+      data.summary.up + '/' + data.summary.checked + ' up, ' +
+      data.summary.down + ' down, ' + data.summary.wordpress +
+      ' WordPress.' + skipped, true);
   }
 });
 
