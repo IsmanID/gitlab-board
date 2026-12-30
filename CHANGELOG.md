@@ -4,6 +4,45 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.7.0-alpha.1 — 2026-12-30
+
+Monitoring WordPress Fase 1: probe eksternal, tanpa agent/plugin di
+situs target (agent menyusul di Fase 2 untuk data plugin/update).
+
+- Halaman baru `/wordpress` (navbar Board | Report | WordPress):
+  ringkasan total situs / WP terdeteksi / down / SSL <30 hari, kartu
+  per situs (badge Up/Down, WordPress + versi bila terekspos,
+  WooCommerce, sisa hari SSL berwarna, latency, HTTP code, URL final
+  setelah redirect, terakhir dicek, link situs + wp-admin, cek ulang
+  per situs, hapus), filter Semua/Up/Down/Bukan WP, pencarian, empty
+  state, skeleton, dan banner offline/error seperti halaman lain.
+- Registry situs persisten: Blob private terpisah
+  `gitlab-board/wp.json` di Vercel (state auth
+  `gitlab-board/state.json` tidak disentuh), KV `gb:wp_sites` bila
+  ada, atau file `data/wp.json` di Docker. API terautentikasi
+  `GET/POST/DELETE /api/wp` dan `POST /api/wp/check` (semua/per id);
+  tanpa sesi 401, route setara di `server.js` Docker, middleware
+  melindungi halaman + API baru.
+- Bulk import: tempel banyak domain sekaligus (satu per baris,
+  toleransi `https://` dan path, duplikat dilewati) — probe langsung
+  menandai mana WordPress mana bukan, situs non-WP berlabel
+  "bukan WP" dengan tombol hapus massal non-WP. Jalan pintas untuk
+  ±61 domain monitoring tanpa ngelist satu-satu.
+- Probe eksternal per situs (`lib/wp.js`, tanpa dependency): budget
+  8 detik, pool konkurensi 6, cap body 512 KB, redirect diikuti
+  manual maks 5 hop. Deteksi WordPress via `/wp-json/` (fallback
+  `?rest_route=/` untuk permalink polos) dan/atau meta generator,
+  versi dari generator, WooCommerce dari namespace `wc/*`, sisa
+  hari SSL dari sertifikat TLS (peringatan <30 hari, bahaya <7
+  hari; sertifikat tidak valid tetap terbaca + ditandai). Hasil +
+  waktu cek disimpan sebagai cache: halaman membuka cache, cek
+  ulang otomatis bila cache >10 menit, tombol refresh manual per
+  situs + semua.
+- SSRF guard: hanya http/https ke host publik — localhost, IP
+  privat/link-local/reserved, dan hostname intranet ditolak; DNS
+  di-resolve dan divalidasi dulu lalu koneksi di-pin ke IP hasil
+  validasi (anti DNS rebinding), redirect divalidasi ulang tiap hop.
+
 ## v0.6.0-alpha.2 — 2026-12-30
 
 Paste kode authenticator di layar login + konfirmasi setup.

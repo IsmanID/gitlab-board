@@ -1,11 +1,1 @@
-{
-  "regions": ["sin1"],
-  "functions": {
-    "api/*.js": { "maxDuration": 60 }
-  },
-  "rewrites": [
-    { "source": "/report", "destination": "/report.html" },
-    { "source": "/login", "destination": "/login.html" },
-    { "source": "/setup", "destination": "/setup.html" }
-  ]
-}
+{"functions":{"api/*.js":{"maxDuration":60}},"regions":["sin1"],"rewrites":[{"destination":"/report.html","source":"/report"},{"destination":"/wordpress.html","source":"/wordpress"},{"destination":"/login.html","source":"/login"},{"destination":"/setup.html","source":"/setup"},{"destination":"/api/wp-check","source":"/api/wp/check"}]}

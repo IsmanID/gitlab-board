@@ -8,6 +8,9 @@ Papan monitoring GitLab self-hosted, satu layar:
 - Report aktivitas grafik per hari/minggu/bulan: commit dan pipeline
   sukses vs gagal, kontributor teraktif, success rate, project basi
   (>14 hari tanpa aktivitas)
+- Monitoring WordPress Fase 1 di `/wordpress`: probe eksternal
+  up/down, versi WP & WooCommerce bila terekspos, sisa hari SSL,
+  bulk import domain (lihat bagian WordPress di bawah)
 - Login TOTP (kode 6 digit aplikasi authenticator) dengan setup awal
   scan QR — board ini menampilkan data project kantor, jadi selalu
   terkunci kecuali mode demo lokal
@@ -47,6 +50,45 @@ dibombardir.
   dari env, atau hapus file `data/totp.json` di Docker), nyalakan
   `ALLOW_SETUP=1`, redeploy sekali, pairing ulang — setelah itu
   auto-close lagi.
+
+## Monitoring WordPress (Fase 1: probe eksternal)
+
+Halaman `/wordpress` memonitor situs WordPress **dari luar**, tanpa
+agent/plugin apa pun di situs target:
+
+- **Bulk import** adalah jalan pintasnya: tempel daftar domain
+  (satu per baris, boleh pakai `https://` dan path, mis.
+  `situs.id/blog`) lalu **Import & probe semua** — tiap domain
+  langsung dicek dan ditandai WordPress / bukan WP. Situs non-WP
+  tetap tampil berlabel "bukan WP" dan bisa dihapus massal lewat
+  tombol **Hapus N non-WP**. Tambah satu situs juga bisa (nama
+  opsional + URL).
+- Per situs tampil: badge Up/Down + HTTP code, latency, URL final
+  setelah redirect, badge WordPress + versi **bila terekspos**
+  (banyak situs menyembunyikan versi — badge-nya cukup "WordPress"),
+  badge WooCommerce bila namespace `wc/*` ada di `/wp-json/`, sisa
+  hari SSL berwarna (kuning <30 hari, merah <7 hari), terakhir
+  dicek, link situs + `wp-admin`, tombol cek ulang dan hapus.
+  Ringkasan di atas: total situs, WP terdeteksi, down, SSL <30 hari.
+  Filter Semua/Up/Down/Bukan WP + pencarian nama/domain.
+- Deteksi via `GET /wp-json/` (fallback `?rest_route=/` untuk
+  permalink polos) dan/atau meta generator homepage. Probe budget
+  8 detik per situs, konkurensi 6, cap body 512 KB. Hasil disimpan
+  sebagai cache: halaman membuka cache dan cek ulang otomatis bila
+  cache >10 menit; ada tombol **Cek ulang semua** dan cek per situs.
+- Registry persisten: Blob private `gitlab-board/wp.json` di Vercel
+  (terpisah dari state auth `gitlab-board/state.json`), KV key
+  `gb:wp_sites` bila KV ada, atau file `data/wp.json` di volume
+  Docker. API-nya `GET/POST/DELETE /api/wp` + `POST /api/wp/check`,
+  semua di belakang login TOTP yang sama (tanpa sesi 401).
+- SSRF guard: hanya http/https ke host publik. Localhost, IP
+  privat/link-local, dan hostname intranet ditolak; hasil DNS
+  divalidasi lalu koneksi di-pin ke IP itu, redirect divalidasi
+  ulang tiap hop. (`WP_PROBE_ALLOW_PRIVATE=1` hanya untuk harness
+  test stub lokal — jangan pernah diset di produksi.)
+- Batasan Fase 1: ini probe dari luar, jadi tidak ada data plugin,
+  tema, update yang tersedia, atau user. Itu menyusul di **Fase 2**
+  lewat agent plugin di tiap situs.
 
 ## Jalanin via Portainer (stack dari repository)
 
@@ -135,6 +177,7 @@ node server.js
 # atau lihat tampilan tanpa token & tanpa login: MOCK=1 node server.js
 ```
 
-`public/report.html` adalah salinan `public/index.html` (SPA yang sama,
-routing dari pathname). Kalau mengubah frontend, edit `index.html`
-lalu jalankan `npm run sync-pages`.
+`public/report.html` dan `public/wordpress.html` adalah salinan
+`public/index.html` (SPA yang sama, routing dari pathname). Kalau
+mengubah frontend, edit `index.html` lalu jalankan
+`npm run sync-pages`.

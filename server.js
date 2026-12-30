@@ -16,6 +16,7 @@ const PUBLIC = path.join(__dirname, 'public');
 const PAGES = {
   '/': 'index.html',
   '/report': 'report.html',
+  '/wordpress': 'wordpress.html',
   '/login': 'login.html',
   '/setup': 'setup.html',
   '/qr.js': 'qr.js',
@@ -26,6 +27,8 @@ const API = {
   '/api/login': handlers.handleLogin,
   '/api/logout': handlers.handleLogout,
   '/api/setup': handlers.handleSetup,
+  '/api/wp': handlers.handleWp,
+  '/api/wp/check': handlers.handleWpCheck,
 };
 
 function readBody(req) {
@@ -33,7 +36,7 @@ function readBody(req) {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 16384) req.destroy();
+      if (raw.length > 65536) req.destroy(); // bulk import domain bisa panjang
     });
     req.on('end', () => {
       try { resolve(raw ? JSON.parse(raw) : {}); } catch (_) { resolve({}); }
@@ -55,7 +58,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
 
     if (API[pathname]) {
-      const body = req.method === 'POST' ? await readBody(req) : {};
+      const body = (req.method === 'POST' || req.method === 'DELETE')
+        ? await readBody(req) : {};
       const out = await API[pathname]({
         method: req.method, headers: req.headers,
         query: Object.fromEntries(url.searchParams), body, socket: req.socket,
