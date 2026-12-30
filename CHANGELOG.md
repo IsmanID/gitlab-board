@@ -4,6 +4,22 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.7.0-alpha.2 — 2026-12-30
+
+Fix navbar tumpang tindih setelah menu WordPress ditambah.
+
+- Penyebab: total lebar minimum navbar ±386px di mobile (logo +
+  Board/Report/WordPress + indikator + tombol Keluar) sehingga di
+  layar ≤386px tombol Keluar kepotong, dan di lebar 681–±770px
+  blok brand menyusut (flex) sampai teks versi tertimpa menu Board.
+- Navbar sekarang bertingkat: teks "Diperbarui" sembunyi ≤920px,
+  versi ≤760px, brand ≤680px, tombol Keluar jadi ikon saja ≤480px,
+  logo + padding menu dipadatkan ≤360px. Brand/nav/kanan tidak lagi
+  menyusut (flex:none), jadi tidak ada elemen yang saling menimpa di
+  lebar mana pun; label menu tetap utuh (Board | Report | WordPress).
+- Tap target menu + tombol Keluar naik ke ≥40px di semua lebar.
+  Berlaku di Board, Report, dan WordPress (satu sumber, sync-pages).
+
 ## v0.7.0-alpha.1 — 2026-12-30
 
 Monitoring WordPress Fase 1: probe eksternal, tanpa agent/plugin di
