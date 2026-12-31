@@ -4,6 +4,51 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.13 — 2027-01-01
+
+Perbaikan deeplink WhatsApp Android percobaan keempat: laporan
+user setelah alpha.12, tap Kirim WA "masuk kek halaman api
+whatsapp, bukan ke app langsung" — yang terbuka halaman
+perantara `wa.me`/`api.whatsapp.com`, bukan aplikasi.
+
+- **Dugaan penyebab:** timer fallback JS 1,5 detik yang di
+  alpha.12 tetap dipasang di jalur intent itu redundan (intent
+  sudah punya `browser_fallback_url` bawaan Chrome) dan
+  balapan — timer menavigasi ke `wa.me` sebelum intent selesai
+  membuka aplikasi, jadi yang terlihat halaman perantara.
+- **Halaman Sites:** intent URI lengkap alpha.12 **tetap**
+  sebagai href anchor tanpa `preventDefault`, tapi timer
+  fallback JS **dihapus dari jalur intent Android**
+  Chrome/PWA: handler klik return sebelum `armWaFallback`
+  (guard Android non-Firefox), dan `armWaFallback` sendiri no-op
+  tanpa timer/listener di jalur intent. Chrome menangani
+  intent + `browser_fallback_url`-nya sendiri tanpa balapan
+  navigasi. Firefox Android + iOS/mobile lain tetap
+  `whatsapp://send?text=…` + timer fallback 1,5 detik +
+  visibilitychange/pagehide; desktop tetap `wa.me/?text=…`
+  tab baru; push notification service worker tetap intent
+  Android tanpa timer (sudah begitu sejak alpha.12).
+  Konsekuensi package terkunci `com.whatsapp` tetap: WhatsApp
+  Business tidak ikut kebuka dari jalur Android, jatuh ke
+  fallback `wa.me` Chrome.
+- **Encoding intent dicek:** `encodeURIComponent` meng-encode
+  `;`/`#`/`=`/`&`/`?` di teks maupun fallback, fragment
+  `#Intent;…;end` selalu persis enam bagian dan teks +
+  `browser_fallback_url` ter-decode balik utuh — encoding
+  bukan penyebabnya, kalimat contoh tidak perlu disederhanakan.
+- Tes: klik/arm jalur intent Android tidak memasang timer/
+  listener dan tidak menavigasi `wa.me` walau waktu berjalan
+  jauh, href intent persis + fragment utuh untuk teks berisi
+  `;#=&?`, `openWa` Android intent tanpa timer (penolakan
+  sinkron tetap fallback seketika), Firefox/iOS tetap
+  `whatsapp://` + timer, desktop `wa.me`, handler klik guard
+  Android non-Firefox sebelum `armWaFallback` tanpa
+  `preventDefault`/`openWa`, SW tidak regresi. Verifikasi
+  penentu tetap tes user di HP Android asli; bila masih masuk
+  halaman perantara, pertanyaan penentunya: WhatsApp terinstall
+  itu WhatsApp utama atau Business (package terkunci
+  `com.whatsapp` bisa jadi sebab fallback).
+
 ## v0.9.0-alpha.12 — 2027-01-01
 
 Perbaikan deeplink WhatsApp Android percobaan ketiga: laporan

@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.12-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.13-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -208,7 +208,9 @@ browser menolak intent/deeplink dari service worker
 (`clients.openWindow` menolak / mengembalikan null), tombolnya
 fallback ke `wa.me`; batas jujurnya, service worker tidak bisa
 tahu WhatsApp terinstall atau tidak dan tidak punya pola
-timer/visibility seperti tombol di halaman Sites. Klik tombol lain membuka/fokus halamannya; klik
+timer/visibility (jalur intent Android di halaman Sites pun
+tanpa timer JS sejak alpha.13 — Chrome + `browser_fallback_url`
+yang menangani sendiri). Klik tombol lain membuka/fokus halamannya; klik
 badan notifikasi tetap membuka halaman terkait seperti
 sebelumnya. Di lockscreen Android tombol kadang baru muncul
 setelah notifikasi di-expand (tarik ke bawah / tap panah), dan
@@ -318,13 +320,18 @@ buat data lengkap dari dalam situs:
   Business tidak ikut kebuka dari jalur Android ini, HP yang
   hanya punya Business jatuh ke `wa.me`), Firefox Android +
   iOS/mobile lain lewat deeplink `whatsapp://send?text=…`
-  (di sana Business masih bisa jadi penangan skema), dengan
-  fallback `wa.me` setelah jeda singkat hanya bila aplikasi
-  tidak kebuka (pola visibilitychange/pagehide + timeout, jadi
-  `wa.me` tidak ikut kebuka bila aplikasi berhasil terbuka);
-  dua jalur sebelumnya terbukti gagal di HP Android (alpha.10
-  intent setengah + navigasi script, alpha.11 `whatsapp://`
-  polos jadi tab blank); di desktop membuka
+  (di sana Business masih bisa jadi penangan skema). Fallback
+  `wa.me` jalur intent Android murni `browser_fallback_url`
+  bawaan Chrome **tanpa timer JS** (alpha.13: timer 1,5 detik
+  alpha.12 diduga balapan menavigasi ke `wa.me` sebelum intent
+  membuka aplikasi, sehingga yang terbuka halaman perantara
+  `api.whatsapp.com`); fallback timer visibilitychange/
+  pagehide + timeout hanya di jalur `whatsapp://` Firefox
+  Android/iOS, jadi `wa.me` tidak ikut kebuka bila aplikasi
+  berhasil terbuka. Tiga jalur sebelumnya terbukti gagal di HP
+  Android (alpha.10 intent setengah + navigasi script,
+  alpha.11 `whatsapp://` polos jadi tab blank, alpha.12 intent
+  + timer masuk halaman perantara); di desktop membuka
   `wa.me/?text=…` di tab baru (WhatsApp Web/desktop). Kalimat
   alert singkatnya sudah terisi dari status terakhir — mis.
   "⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. Tolong dicek ya.",

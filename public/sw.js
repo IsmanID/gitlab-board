@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.12';
+const VERSION = '0.9.0-alpha.13';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
@@ -213,8 +213,9 @@ self.addEventListener('notificationclick', (event) => {
   // Business tidak ikut kebuka dari Android, jatuh ke wa.me.
   //
   // Batas jujur jalur SW: service worker tidak punya document,
-  // jadi tidak ada pola visibilitychange/timer seperti tombol di
-  // halaman Sites, dan SW tidak bisa tahu aplikasi WhatsApp
+  // jadi tidak ada pola visibilitychange/timer (jalur intent
+  // Android di halaman Sites pun tanpa timer sejak alpha.13),
+  // dan SW tidak bisa tahu aplikasi WhatsApp
   // terinstall atau tidak. Satu-satunya sinyal yang ada:
   // clients.openWindow menolak (promise reject) atau mengembalikan
   // null untuk skema yang tidak didukung browser — saat itu
