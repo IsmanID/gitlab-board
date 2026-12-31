@@ -81,6 +81,19 @@
 </main>
 <script>
 var code = '', busy = false;
+// Tujuan setelah login (mis. /wa-forward?text=... dari tombol
+// notifikasi saat sesi habis). Hanya path internal yang
+// diterima — bukan URL eksternal/protocol-relative/backslash —
+// supaya parameter ini tidak jadi open redirect.
+function safeNext(raw) {
+  if (!raw || raw.length > 4000) return '/';
+  if (raw[0] !== '/' || raw.startsWith('//')) return '/';
+  if (raw.includes('\\') || /[\s\x00-\x1f\x7f]/.test(raw)) return '/';
+  var pathOnly = raw.split(/[?#]/)[0];
+  if (pathOnly === '/login' || pathOnly === '/setup') return '/';
+  return raw;
+}
+var NEXT = safeNext(new URLSearchParams(location.search).get('next'));
 var dotsEl = document.getElementById('dots');
 var msgEl = document.getElementById('msg');
 var padEl = document.getElementById('pad');
@@ -156,7 +169,7 @@ async function submit(){
     var data = await res.json().catch(function(){ return {}; });
     if (res.ok && data.ok) {
       msgEl.textContent = 'Berhasil, membuka board…'; msgEl.className = 'msg ok';
-      location.href = '/';
+      location.href = NEXT;
       return;
     }
     if (res.status === 503 && data.error === 'setup_required') { location.href = '/setup'; return; }
@@ -179,7 +192,7 @@ fetch('/api/setup').then(function(r){ return r.json(); }).then(function(d){
   if (d.version) document.getElementById('ver').textContent = 'v' + d.version;
   if (d.mode === 'setup') location.href = '/setup';
   if (d.mode === 'closed') fail('Board belum dikonfigurasi: TOTP_SECRET belum diset.');
-  if (d.mode === 'open') location.href = '/';
+  if (d.mode === 'open') location.href = NEXT;
 }).catch(function(){});
 render();
 </script>

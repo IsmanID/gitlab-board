@@ -172,5 +172,10 @@ export default async function middleware(req) {
       { error: 'unauthorized', message: 'Masuk dulu dengan kode authenticator.' },
       { status: 401 });
   }
-  return Response.redirect(new URL('/login', req.url), 307);
+  // Sesi habis: login dulu, lalu kembali ke halaman tujuan
+  // (mis. /wa-forward?text=... dari tombol notifikasi).
+  // login.html memvalidasi next hanya path internal.
+  const loginUrl = new URL('/login', req.url);
+  loginUrl.searchParams.set('next', url.pathname + url.search);
+  return Response.redirect(loginUrl, 307);
 }

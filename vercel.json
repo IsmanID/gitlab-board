@@ -24,6 +24,10 @@
       "destination": "/wa-test.html"
     },
     {
+      "source": "/wa-forward",
+      "destination": "/wa-forward.html"
+    },
+    {
       "source": "/offline",
       "destination": "/offline.html"
     },

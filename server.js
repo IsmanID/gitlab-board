@@ -17,6 +17,7 @@ const PAGES = {
   '/': 'index.html',
   '/summary': 'summary.html',
   '/wa-test': 'wa-test.html',
+  '/wa-forward': 'wa-forward.html',
   '/report': 'report.html',
   '/sites': 'sites.html',
   '/login': 'login.html',
@@ -34,7 +35,8 @@ const PAGES = {
 };
 // Aset PWA publik: manifest/ikon diambil Chrome tanpa cookie dan service
 // worker harus bisa terdaftar sebelum login, jadi bebas gerbang auth.
-// Isinya statis tanpa data; /summary + /wa-test tetap di belakang TOTP.
+// Isinya statis tanpa data; /summary + /wa-test + /wa-forward
+// tetap di belakang TOTP.
 const PUBLIC_ASSETS = new Set([
   '/offline', '/qr.js', '/pwa.js', '/wa.js', '/sw.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png',
@@ -123,7 +125,11 @@ const server = http.createServer(async (req, res) => {
           'untuk pairing authenticator sekali di /setup.');
       }
       if (state.mode === 'configured' && !auth.hasValidSession(req, state.secret)) {
-        res.writeHead(307, { Location: '/login' });
+        // Sesi habis: login dulu, lalu kembali ke halaman tujuan
+        // (mis. /wa-forward?text=... dari tombol notifikasi).
+        // login.html memvalidasi next hanya path internal.
+        const next = encodeURIComponent(pathname + url.search);
+        res.writeHead(307, { Location: '/login?next=' + next });
         return res.end();
       }
     }

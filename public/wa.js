@@ -1,7 +1,8 @@
 // wa.js — kalimat alert WhatsApp singkat, dipakai bersama halaman
 // Sites (tombol "Kirim WA" tiap kartu), pemeriksa berkala
-// (lib/monitor.js, tombol aksi push notification), dan halaman
-// diagnostik /wa-test (alpha.14) supaya nada + isinya konsisten.
+// (lib/monitor.js, tombol aksi push notification), halaman
+// diagnostik /wa-test (alpha.14), dan halaman forward
+// /wa-forward (alpha.15) supaya nada + isinya konsisten.
 // UMD mungil tanpa dependency: di browser jadi window.GbWa, di
 // Node di-require monitor.
 //
@@ -40,6 +41,42 @@
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, max || 80);
+  }
+
+  // Teks WA yang wajar buat diforward: satu baris pendek
+  // (kalimat alert kita jauh di bawah 300 karakter), tanpa
+  // karakter kontrol dan tanpa URL berskema — tombol ini
+  // memforward kalimat status, bukan tautan sembarang.
+  // Aturan sama persis validWaText di public/sw.js (SW tidak
+  // bisa require file ini, jadi sengaja diduplikasi di sana).
+  // Tidak lolos = null.
+  function validWaText(raw) {
+    if (typeof raw !== 'string') return null;
+    var text = raw.trim();
+    if (!text || text.length > MAX_WA_TEXT) return null;
+    if (/[\x00-\x1f\x7f]/.test(text)) return null;
+    if (/\b[a-z][a-z0-9+.-]*:\/\//i.test(text)) return null;
+    if (/^(javascript|data|vbscript|whatsapp|intent):/i.test(text)) {
+      return null;
+    }
+    return text;
+  }
+
+  // URL halaman forward internal buat tombol Kirim WA di
+  // notifikasi push (alpha.15): service worker membuka halaman
+  // ini, BUKAN skema kustom/intent langsung — SW tidak punya
+  // document/user gesture halaman dan Chrome membatasi
+  // clients.openWindow ke skema kustom/intent dari SW (bukti
+  // user 2027-01-01: semua varian /wa-test A–F masuk aplikasi
+  // dari halaman, tombol notifikasi tetap tidak). Halaman
+  // /wa-forward yang mencoba intent dari konteks halaman +
+  // menyediakan tombol besar manual. Teks tidak valid jatuh
+  // ke /summary.
+  function waForwardUrl(text) {
+    var valid = validWaText(text);
+    return valid
+      ? '/wa-forward?text=' + encodeURIComponent(valid)
+      : '/summary';
   }
 
   // Domain dari url situs; fallback nama situs. Skema/path/query
@@ -283,6 +320,23 @@
   //   menguji enam varian di HP user, hasilnya yang menentukan
   //   jalur berikutnya (Web Share API kandidat terkuat secara
   //   teori: share sheet OS, tanpa resolusi intent/skema).
+  // - alpha.15: hasil tes user 2027-01-01 — "tes uji di
+  //   seluruh tombol berhasil. muncul intent dan bisa ke app
+  //   langsung. tapi kenapa di notif nggak ya?" Semua varian
+  //   /wa-test A–F masuk aplikasi dari halaman, termasuk
+  //   intent B persis jalur alpha.13. Jadi format intent +
+  //   package di HP itu beres; yang beda konteksnya: tombol
+  //   halaman dinavigasikan browser dari tap user di document,
+  //   sedangkan tombol notifikasi dijalankan service worker
+  //   yang tidak punya document/user gesture halaman, dan
+  //   Chrome membatasi clients.openWindow ke skema
+  //   kustom/intent dari SW. Perbaikannya bukan format baru:
+  //   tombol WA notifikasi membuka halaman internal
+  //   /wa-forward?text=… (waForwardUrl di atas), halaman itu
+  //   mencoba intent B sekali saat load dan menyediakan
+  //   tombol besar manual (href intent persis varian B) +
+  //   Web Share API bila auto-intent diblokir tanpa gesture.
+  //   Tombol Sites tetap intent alpha.13 yang terbukti.
 
   // Deteksi platform dari navigator (atau env suntikan buat tes:
   // {userAgent, userAgentData:{mobile,platform}, maxTouchPoints}).
@@ -526,6 +580,8 @@
   return {
     MAX_WA_TEXT: MAX_WA_TEXT,
     FALLBACK_MS: FALLBACK_MS,
+    validWaText: validWaText,
+    waForwardUrl: waForwardUrl,
     hostOf: hostOf,
     wibClock: wibClock,
     waText: waText,

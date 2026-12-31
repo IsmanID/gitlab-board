@@ -4,6 +4,55 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.15 — 2027-01-01
+
+Perbaikan tombol Kirim WA di notifikasi push: hasil tes user
+2027-01-01 setelah alpha.14 — "tes uji di seluruh tombol
+berhasil. muncul intent dan bisa ke app langsung. tapi kenapa
+di notif nggak ya?" Semua varian `/wa-test` A–F masuk aplikasi
+dari halaman, termasuk intent lengkap varian B persis jalur
+alpha.13. Yang masih gagal hanya tombol Kirim WA di notifikasi
+push, yang membuka intent/skema langsung dari service worker.
+
+- **Kenapa notif beda dari halaman:** tombol halaman
+  dinavigasikan browser dari tap user di document, sedangkan
+  tombol notifikasi dijalankan service worker yang tidak punya
+  document/user gesture halaman, dan Chrome membatasi
+  `clients.openWindow` ke skema kustom/intent dari SW —
+  hasilnya jatuh ke halaman perantara / tidak masuk aplikasi.
+  Format intent + package di HP user sudah terbukti beres dari
+  halaman, jadi perbaikannya memindahkan konteksnya, bukan
+  format baru.
+- **Alur baru notif → halaman forward → aplikasi:** klik tombol
+  Kirim WA notifikasi membuka halaman internal board
+  `/wa-forward?text=<ter-encode>` (teks divalidasi ulang di SW:
+  satu baris, maks 300, tanpa skema URL; tidak valid jatuh ke
+  `/summary`). Halaman itu terautentikasi seperti halaman lain
+  (sesi habis diarahkan login lalu kembali ke halaman forward
+  lewat parameter `next` yang divalidasi hanya path internal),
+  menampilkan kalimat yang akan dikirim, segera mencoba intent
+  lengkap varian B sekali saat load di Android (penanda
+  `tried=1` supaya Back/reload tidak memantul), dan menampilkan
+  tombol besar **Kirim WA** (href intent persis varian B di
+  Android, deeplink `whatsapp://` Firefox Android/iOS dengan
+  timer fallback, `wa.me` desktop) + tombol menu share Web
+  Share API sebagai cadangan bila auto-intent diblokir tanpa
+  gesture. Klik badan notifikasi dan aksi lain tidak berubah;
+  tombol Kirim WA Sites tetap intent alpha.13 yang terbukti.
+- **`public/wa.js`:** `validWaText` + `waForwardUrl` bersama
+  (aturan sama persis duplikatnya di `public/sw.js`, yang tidak
+  lagi membangun intent/skema/`wa.me` sama sekali). Route
+  `/wa-forward` di `server.js` + `vercel.json`, functions tetap
+  ≤12, nol dependency.
+- Tes: SW action `wa` membuka `/wa-forward?text=…` persis di
+  semua UA (Android/iOS/desktop), teks rusak/berskema fallback
+  `/summary`, halaman forward render teks + href intent benar +
+  auto sekali + share + mobile tanpa overflow + reduced-motion,
+  auth gate + login `next`, versi konsisten. Verifikasi live
+  di HP user masih perlu: tap tombol Kirim WA di notifikasi
+  tes — halaman forward harus membuka aplikasi (auto) atau
+  tombol besarnya yang masuk aplikasi.
+
 ## v0.9.0-alpha.14 — 2027-01-01
 
 Diagnosis deeplink WhatsApp Android: laporan user setelah

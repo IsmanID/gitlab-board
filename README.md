@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.14-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.15-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -194,32 +194,35 @@ ringkas, maks 3 domain disebut) + **Lihat Sites**; pipeline gagal:
 **Lihat Pipeline** (board) + **Summary**; ringkasan pipeline:
 **Summary** + board; notifikasi tes: **Kirim WA** + **Lihat Sites**
 sebagai contoh (teks WA-nya bilang itu contoh). Tombol **Kirim WA**
-di HP membuka **langsung aplikasi WhatsApp** tanpa halaman
-perantara `api.whatsapp.com` — di Android lewat intent URI
-lengkap (action `VIEW` + category `BROWSABLE` + package
-`com.whatsapp` + `browser_fallback_url` ke `wa.me`; konsekuensi
-package terkunci ini: WhatsApp Business tidak ikut kebuka dari
-Android, jatuh ke `wa.me`), di HP lain lewat deeplink
-`whatsapp://send?text=…` — dengan kalimat alert singkat terisi
-otomatis, tinggal pilih penerima/grup lalu tekan kirim di
-WhatsApp, jadi tetap forward manual, bukan kirim otomatis. Di
-desktop tombolnya membuka `wa.me` (WhatsApp Web/desktop). Bila
-browser menolak intent/deeplink dari service worker
-(`clients.openWindow` menolak / mengembalikan null), tombolnya
-fallback ke `wa.me`; batas jujurnya, service worker tidak bisa
-tahu WhatsApp terinstall atau tidak dan tidak punya pola
-timer/visibility (jalur intent Android di halaman Sites pun
-tanpa timer JS sejak alpha.13 — Chrome + `browser_fallback_url`
-yang menangani sendiri). Klik tombol lain membuka/fokus halamannya; klik
-badan notifikasi tetap membuka halaman terkait seperti
-sebelumnya. Di lockscreen Android tombol kadang baru muncul
-setelah notifikasi di-expand (tarik ke bawah / tap panah), dan
-browser tanpa dukungan tombol aksi tetap menampilkan notifikasi
-biasa. Keamanan: payload tidak membawa URL eksternal — hanya teks
-kalimat (`wa_text`); service worker memvalidasi teksnya (satu
-baris, maks 300 karakter, tanpa URL berskema) lalu membangun URL
-WhatsApp-nya sendiri, dan membuang tombol yang rusak/eksternal.
-URL tombol lain hanya path internal board.
+notifikasi membuka halaman internal board
+**`/wa-forward?text=…`** (alpha.15), bukan skema kustom/intent
+langsung dari service worker: SW tidak punya document/user
+gesture halaman dan Chrome membatasi `clients.openWindow` ke
+skema kustom/intent dari SW — terbukti di HP user 2027-01-01,
+semua varian halaman diagnostik `/wa-test` A–F masuk aplikasi
+dari halaman (termasuk intent lengkap varian B), yang gagal
+hanya tombol notifikasi yang membuka intent/skema dari SW.
+Halaman forward (terautentikasi seperti halaman lain; sesi
+habis diarahkan login lalu kembali ke halaman itu) menampilkan
+kalimat yang akan dikirim, segera mencoba intent lengkap yang
+terbukti itu sekali saat load di Android, dan menampilkan
+tombol besar **Kirim WA** (href intent persis varian B di
+Android, deeplink `whatsapp://send?text=…` di Firefox
+Android/iOS, `wa.me` di desktop) + tombol menu share Web Share
+API sebagai cadangan bila auto-intent diblokir tanpa gesture.
+Tinggal pilih penerima/grup lalu tekan kirim di WhatsApp, jadi
+tetap forward manual, bukan kirim otomatis. Klik tombol lain
+membuka/fokus halamannya; klik badan notifikasi tetap membuka
+halaman terkait seperti sebelumnya. Di lockscreen Android
+tombol kadang baru muncul setelah notifikasi di-expand (tarik
+ke bawah / tap panah), dan browser tanpa dukungan tombol aksi
+tetap menampilkan notifikasi biasa. Keamanan: payload tidak
+membawa URL eksternal — hanya teks kalimat (`wa_text`); service
+worker memvalidasi teksnya (satu baris, maks 300 karakter,
+tanpa URL berskema) lalu membuka URL forward internalnya
+sendiri (teks tidak valid jatuh ke `/summary`), dan membuang
+tombol yang rusak/eksternal. URL tombol lain hanya path
+internal board.
 
 **Pemeriksa berkala:** `GET|POST /api/cron/check` mem-probe situs
 aktif (homepage saja, budget ketat, SSRF guard yang sama; hasil
@@ -348,10 +351,15 @@ buat data lengkap dari dalam situs:
   (perantara, pembanding) — plus info perangkat yang terbaca
   halaman (mode PWA standalone vs browser, platform,
   `navigator.share` tersedia atau tidak, user agent). Tap
-  satu-satu, kabari huruf mana yang masuk aplikasi; tombol
-  Kirim WA utama sengaja **belum diubah** sampai hasil tes di
-  HP asli itu ada (Web Share API kandidat terkuat secara
-  teori: share sheet OS, tanpa resolusi intent/skema). Di
+  satu-satu, kabari huruf mana yang masuk aplikasi. Hasil tes
+  user 2027-01-01: **semua varian A–F berhasil masuk aplikasi
+  dari halaman**, termasuk intent B — jadi format
+  intent/package di HP itu beres, yang beda konteks tombol
+  notifikasi (service worker tanpa document/gesture). Karena
+  itu alpha.15 mengubah tombol Kirim WA **notifikasi** membuka
+  halaman forward internal `/wa-forward` (lihat bagian Push),
+  sedangkan tombol Kirim WA Sites tetap intent alpha.13 yang
+  terbukti. Di
   desktop membuka `wa.me/?text=…` di tab baru (WhatsApp
   Web/desktop). Kalimat
   alert singkatnya sudah terisi dari status terakhir — mis.

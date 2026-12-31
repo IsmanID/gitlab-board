@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.14';
+const VERSION = '0.9.0-alpha.15';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
@@ -90,12 +90,11 @@ self.addEventListener('fetch', (event) => {
 // URL hanya path internal board — payload aneh/rusak tidak bisa
 // mengarahkan ke situs lain: url badan harus path lokal bersih,
 // url tombol harus salah satu halaman board yang dikenal.
-// Satu-satunya pengecualian tombol 'wa' (Kirim WA): payload TIDAK
-// membawa URL eksternal, hanya wa_text kalimat alert; SW sendiri
-// yang membangun URL WhatsApp-nya (intent URI lengkap di Android,
-// deeplink whatsapp://send?text= di HP lain, https://wa.me/?text=
-// di desktop/fallback) dari teks yang lolos validasi panjang +
-// bentuk di bawah, di-encodeURIComponent.
+// Tombol 'wa' (Kirim WA): payload TIDAK membawa URL eksternal,
+// hanya wa_text kalimat alert. Kliknya membuka halaman internal
+// board /wa-forward?text=<ter-encode> dari teks yang lolos
+// validasi panjang + bentuk di bawah — BUKAN skema kustom/intent
+// langsung dari SW (alpha.15, lihat catatan notificationclick).
 function safePath(url) {
   return typeof url === 'string' && url.startsWith('/') &&
     !url.startsWith('//') && !url.includes('\\') &&
@@ -107,12 +106,17 @@ const ACTION_PATHS = ['/', '/sites', '/summary', '/report'];
 // di bawah 300 karakter), tanpa karakter kontrol dan tanpa URL
 // berskema — tombol ini memforward kalimat status, bukan tautan
 // sembarang dari payload. Tidak lolos = null (tombol WA dibuang).
+// Aturan sama persis validWaText di public/wa.js (SW tidak bisa
+// require file itu, jadi sengaja diduplikasi di sini).
 function validWaText(raw) {
   if (typeof raw !== 'string') return null;
   const text = raw.trim();
   if (!text || text.length > 300) return null;
   if (/[\x00-\x1f\x7f]/.test(text)) return null;
-  if (/https?:\/\//i.test(text)) return null;
+  if (/\b[a-z][a-z0-9+.-]*:\/\//i.test(text)) return null;
+  if (/^(javascript|data|vbscript|whatsapp|intent):/i.test(text)) {
+    return null;
+  }
   return text;
 }
 
@@ -173,7 +177,8 @@ self.addEventListener('push', (event) => {
       url: safePath(data.url),
       // Peta id tombol -> path internal, divalidasi ulang saat klik.
       // Tombol 'wa' tidak masuk peta ini; teksnya disimpan terpisah
-      // dan divalidasi ulang saat klik sebelum jadi URL WhatsApp.
+      // dan divalidasi ulang saat klik sebelum jadi URL
+      // halaman forward internal.
       actions: Object.fromEntries(
         actions.filter(a => a.url).map(a => [a.action, a.url])),
       ...(actions.some(a => a.action === 'wa') ? { wa_text: waText } : {}),
@@ -199,64 +204,38 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};
-  // Tombol Kirim WA: URL dibangun di sini dari teks yang
-  // divalidasi ulang — bukan URL mentah dari payload. Di Android
-  // openWindow intent URI lengkap (action VIEW + category
-  // BROWSABLE + package com.whatsapp + browser_fallback_url
-  // wa.me) — format persis waIntentUrl di public/wa.js, jalur
-  // yang sama dengan tombol halaman Sites sejak alpha.12,
-  // setelah whatsapp:// polos terbukti jadi tab blank di
-  // Chrome/PWA Android user. HP lain (iOS/mobile lain) tetap
-  // deeplink whatsapp://send?text=…; desktop langsung wa.me
-  // (WhatsApp Web/desktop). Tanpa halaman perantara
-  // api.whatsapp.com. KONSEKUENSI package terkunci: WhatsApp
-  // Business tidak ikut kebuka dari Android, jatuh ke wa.me.
+  // Tombol Kirim WA (alpha.15): buka halaman internal board
+  // /wa-forward?text=<ter-encode> dari teks yang divalidasi
+  // ulang — bukan URL mentah dari payload, dan BUKAN skema
+  // kustom/intent langsung dari SW.
   //
-  // Batas jujur jalur SW: service worker tidak punya document,
-  // jadi tidak ada pola visibilitychange/timer (jalur intent
-  // Android di halaman Sites pun tanpa timer sejak alpha.13),
-  // dan SW tidak bisa tahu aplikasi WhatsApp
-  // terinstall atau tidak. Satu-satunya sinyal yang ada:
-  // clients.openWindow menolak (promise reject) atau mengembalikan
-  // null untuk skema yang tidak didukung browser — saat itu
-  // fallback ke wa.me. Bila browser menerima intent/skema tapi
-  // aplikasi ternyata tidak ada, browser_fallback_url (Android)
-  // atau perilaku Android/browser yang menentukan akhirnya.
+  // Kenapa notif beda dari halaman: bukti user 2027-01-01,
+  // semua varian /wa-test A-F masuk aplikasi dari halaman
+  // (termasuk intent lengkap varian B), yang gagal hanya
+  // tombol notifikasi ini. Service worker tidak punya
+  // document/user gesture halaman; Chrome membatasi
+  // clients.openWindow ke skema kustom/intent dari SW,
+  // jadi openWindow intent/skema dari sini jatuh ke halaman
+  // perantara / tidak masuk aplikasi. Halaman /wa-forward
+  // (terautentikasi seperti halaman lain) yang mencoba
+  // intent lengkap yang terbukti itu sekali saat load, dan
+  // menampilkan tombol besar manual + Web Share API bila
+  // auto-intent diblokir tanpa gesture. Klik badan notif
+  // dan aksi lain tidak berubah; tombol Sites tetap intent
+  // alpha.13 yang terbukti dari tap halaman.
   if (event.action === 'wa') {
     const waText = validWaText(data.wa_text);
-    if (waText) {
-      const encoded = encodeURIComponent(waText);
-      const webUrl = 'https://wa.me/?text=' + encoded;
-      const ua = (self.navigator && self.navigator.userAgent) || '';
-      // UA desktop yang jelas -> wa.me langsung. Android ->
-      // intent lengkap. UA mobile lain/tidak terbaca (push
-      // praktis selalu di HP) -> whatsapp://. Keduanya fallback
-      // wa.me bila openWindow menolak/null.
-      const desktopUa = ua &&
-        !/Android|iPhone|iPad|iPod|Mobile|webOS|IEMobile/i.test(ua);
-      const appUrl = /Android/i.test(ua)
-        ? 'intent://send?text=' + encoded +
-          '#Intent;scheme=whatsapp' +
-          ';action=android.intent.action.VIEW' +
-          ';category=android.intent.category.BROWSABLE' +
-          ';package=com.whatsapp' +
-          ';S.browser_fallback_url=' + encodeURIComponent(webUrl) +
-          ';end'
-        : 'whatsapp://send?text=' + encoded;
-      event.waitUntil((async () => {
-        if (!desktopUa) {
-          try {
-            const client = await self.clients.openWindow(appUrl);
-            if (client) return;
-          } catch (_) {
-            // Intent/skema ditolak browser: fallback di bawah.
-          }
-        }
-        await self.clients.openWindow(webUrl);
-      })());
-      return;
-    }
-    // Teks rusak/hilang: jatuh ke perilaku badan di bawah.
+    const target = waText
+      ? '/wa-forward?text=' + encodeURIComponent(waText)
+      : '/summary';
+    event.waitUntil((async () => {
+      try {
+        await self.clients.openWindow(target);
+      } catch (_) {
+        await self.clients.openWindow('/summary');
+      }
+    })());
+    return;
   }
   // Klik tombol: buka URL aksi itu (divalidasi ulang). Klik badan
   // (event.action kosong) / aksi tak dikenal: perilaku lama.

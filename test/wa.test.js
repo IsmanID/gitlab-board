@@ -483,8 +483,9 @@ test('halaman Sites: href per platform + klik TIDAK diintersep', () => {
   // Halaman perantara tidak dipakai di mana pun di aset publik
   // (komentar boleh menyebut api.whatsapp.com sebagai yang
   // dihindari; URL aktifnya yang tidak boleh ada). Skema
-  // intent:// hanya dibangun wa.js + sw.js, tidak ditulis
-  // mentah di HTML halaman.
+  // intent:// hanya dibangun wa.js, tidak ditulis mentah di
+  // HTML halaman dan tidak lagi dibangun sw.js (alpha.15:
+  // tombol notifikasi membuka halaman forward internal).
   for (const f of ['index.html', 'sites.html', 'report.html', 'sw.js',
     'wa.js']) {
     const body = fs.readFileSync(
@@ -496,21 +497,22 @@ test('halaman Sites: href per platform + klik TIDAK diintersep', () => {
       path.join(__dirname, '..', 'public', f), 'utf8');
     assert.ok(!body.includes('intent://'), f);
   }
-  for (const f of ['wa.js', 'sw.js']) {
-    const body = fs.readFileSync(
-      path.join(__dirname, '..', 'public', f), 'utf8');
-    assert.ok(body.includes('intent://send?text='), f);
-    // wa.js: package jadi parameter sejak alpha.14 (default
-    // com.whatsapp, varian diagnostik null/w4b) — literal
-    // 'package=com.whatsapp' hanya tersisa di sw.js.
-    if (f === 'wa.js') {
-      assert.ok(body.includes("';package=' + pkg"), f);
-      assert.ok(body.includes("'com.whatsapp'"), f);
-    } else {
-      assert.ok(body.includes('package=com.whatsapp'), f);
-    }
-    assert.ok(body.includes('S.browser_fallback_url='), f);
-  }
+  const waJs = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'wa.js'), 'utf8');
+  assert.ok(waJs.includes('intent://send?text='));
+  // wa.js: package jadi parameter sejak alpha.14 (default
+  // com.whatsapp, varian diagnostik null/w4b).
+  assert.ok(waJs.includes("';package=' + pkg"));
+  assert.ok(waJs.includes("'com.whatsapp'"));
+  assert.ok(waJs.includes('S.browser_fallback_url='));
+  // sw.js alpha.15: tidak membangun intent/skema/wa.me lagi,
+  // tombol WA membuka halaman forward internal.
+  const swJs = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+  assert.ok(!swJs.includes('intent://send'));
+  assert.ok(!swJs.includes('whatsapp://send'));
+  assert.ok(!swJs.includes('https://wa.me'));
+  assert.ok(swJs.includes("'/wa-forward?text='"));
 });
 
 // ---------- diagnostik /wa-test (alpha.14) ----------
@@ -613,7 +615,8 @@ test('halaman /wa-test: tombol A–F berlabel, info perangkat, auth gate', () =>
   assert.match(page, /https:\/\/wa\.me\/\?text=/);
   assert.match(page, /Tap <b>satu-satu<\/b>/);
   assert.match(page, /huruf mana yang masuk aplikasi WhatsApp/);
-  assert.match(page, /tombol Kirim WA utama\s+belum diubah/);
+  assert.match(page, /tombol Kirim WA Sites tetap/);
+  assert.match(page, /\/wa-forward \(alpha\.15\)/);
 
   // A memanggil navigator.share({text}) langsung; B–F href dari
   // builder bersama tanpa preventDefault/timer (persis tombol
@@ -666,15 +669,142 @@ test('halaman /wa-test: tombol A–F berlabel, info perangkat, auth gate', () =>
     path.join(root, 'public', 'summary.html'), 'utf8');
   assert.match(summary, /href="\/wa-test"/);
 
-  // Versi alpha.14 konsisten di semua permukaan.
+  // Versi alpha.15 konsisten di semua permukaan.
   const pkg = JSON.parse(
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.9.0-alpha.14');
-  assert.match(page, /v0\.9\.0-alpha\.14/);
-  for (const f of ['lib/core.js', 'public/sw.js']) {
+  assert.equal(pkg.version, '0.9.0-alpha.15');
+  assert.match(page, /v0\.9\.0-alpha\.15/);
+  for (const f of ['lib/core.js', 'public/sw.js',
+    'public/wa-forward.html']) {
     assert.ok(fs.readFileSync(path.join(root, f), 'utf8')
-      .includes('0.9.0-alpha.14'), f);
+      .includes('0.9.0-alpha.15'), f);
   }
   assert.ok(fs.readFileSync(path.join(root, 'README.md'), 'utf8')
-    .includes('versi-0.9.0--alpha.14'));
+    .includes('versi-0.9.0--alpha.15'));
+});
+
+// ---------- halaman forward /wa-forward (alpha.15) ----------
+// Bukti user 2027-01-01: semua varian /wa-test A–F masuk
+// aplikasi dari halaman, tombol notifikasi tetap tidak.
+// Sebabnya konteks: SW tanpa document/gesture, Chrome
+// membatasi openWindow skema kustom/intent dari SW. Tombol
+// notifikasi sekarang membuka halaman forward internal.
+
+test('validWaText + waForwardUrl: satu baris, maks 300, tanpa skema', () => {
+  const text = '⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. ' +
+    'Tolong dicek ya.';
+  assert.equal(wa.validWaText(text), text);
+  assert.equal(wa.validWaText('  ' + text + '  '), text);
+  // Titik dua kalimat biasa bukan skema URL.
+  assert.equal(wa.validWaText('Info: contoh.id nonaktif.'),
+    'Info: contoh.id nonaktif.');
+  for (const rusak of [undefined, null, 42, '', '   ',
+    'x'.repeat(301), 'baris satu\nbaris dua',
+    'klik https://evil.example/phish ya',
+    'whatsapp://send?text=halo',
+    'intent://send?text=halo#Intent;scheme=whatsapp;end',
+    'javascript:alert(1)', 'data:text/html,halo']) {
+    assert.equal(wa.validWaText(rusak), null, String(rusak));
+    assert.equal(wa.waForwardUrl(rusak), '/summary', String(rusak));
+  }
+  assert.equal(wa.waForwardUrl(text),
+    '/wa-forward?text=' + encodeURIComponent(text));
+  assert.equal(
+    new URL(wa.waForwardUrl(text), 'https://board.example')
+      .searchParams.get('text'),
+    text);
+});
+
+test('halaman /wa-forward: teks, tombol besar intent B, share, auto sekali', () => {
+  const root = path.join(__dirname, '..');
+  const page = fs.readFileSync(
+    path.join(root, 'public', 'wa-forward.html'), 'utf8');
+
+  // Kalimat yang akan dikirim ditampilkan via textContent
+  // (bukan innerHTML), teks divalidasi validWaText bersama.
+  assert.ok(page.includes('id="waText"'));
+  assert.match(page, /Kalimat yang akan dikirim/);
+  assert.match(page, /GbWa\.validWaText\(params\.get\('text'\)\)/);
+  assert.match(page, /\$\('waText'\)\.textContent = text/);
+  assert.ok(!page.includes('.innerHTML'));
+  // Teks tidak valid: tidak ada yang diteruskan, aksi disembunyikan.
+  assert.match(page, /Teks dari notifikasi tidak valid/);
+  assert.match(page, /\$\('actions'\)\.hidden = true/);
+
+  // Tombol besar manual: href waShareUrl (Android intent
+  // persis varian B, Firefox/iOS deeplink, desktop wa.me),
+  // tanpa preventDefault; timer fallback hanya jalur deeplink.
+  assert.ok(page.includes('id="sendBtn"'));
+  assert.match(page, />Kirim WA</);
+  assert.match(page, /sendBtn\.href = GbWa\.waShareUrl\(text\)/);
+  assert.ok(!page.includes('.preventDefault('));
+  assert.match(page, /GbWa\.platformOf\(\) === 'desktop'\) return;/);
+  assert.match(page, /GbWa\.waUsesIntent\(\)\) return;/);
+  assert.match(page, /GbWa\.armWaFallback\(text\)/);
+  assert.match(page, /\.send\{[^}]*width:100%;min-width:0;min-height:64px/);
+
+  // Cadangan Web Share API dari tap user, teks saja.
+  assert.ok(page.includes('id="shareBtn"'));
+  assert.match(page, /navigator\.share\(\{ text: text \}\)/);
+  assert.match(page, /Menu share tidak tersedia/);
+
+  // Auto-coba intent sekali saat load (Android jalur intent),
+  // penanda tried=1 via replaceState supaya Back/reload tidak
+  // memantul; keterangan tombol besar bila auto diblokir.
+  assert.match(page,
+    /GbWa\.waUsesIntent\(\) && params\.get\('tried'\) !== '1'/);
+  assert.match(page, /history\.replaceState/);
+  assert.match(page, /&tried=1/);
+  assert.match(page, /location\.href = GbWa\.waIntentUrl\(text\)/);
+  assert.match(page, /Mencoba membuka WhatsApp/);
+  assert.match(page, /tap tombol Kirim WA besar/);
+  // iOS/desktop menyesuaikan jalur wa.js existing (status +
+  // href waShareUrl di atas), bukan auto-intent Android.
+  assert.match(page, /WhatsApp Web\/desktop/);
+
+  // Mobile tanpa overflow + reduced-motion aman.
+  assert.match(page, /overflow-x:clip/);
+  assert.match(page, /\*\{box-sizing:border-box\}/);
+  assert.match(page, /overflow-wrap:anywhere/);
+  assert.match(page, /@media \(max-width:360px\)/);
+  assert.match(page, /@media \(prefers-reduced-motion:reduce\)/);
+  assert.match(page, /v0\.9\.0-alpha\.15/);
+});
+
+test('/wa-forward auth gate + login kembali ke tujuan, functions <= 12', () => {
+  const root = path.join(__dirname, '..');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /'\/wa-forward': 'wa-forward\.html'/);
+  const publicAssets = server.slice(
+    server.indexOf('PUBLIC_ASSETS'), server.indexOf('const TYPES'));
+  assert.ok(!publicAssets.includes('/wa-forward'), publicAssets);
+  const vercel = JSON.parse(
+    fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  assert.ok(vercel.rewrites.some(r =>
+    r.source === '/wa-forward' && r.destination === '/wa-forward.html'));
+  const middleware = fs.readFileSync(
+    path.join(root, 'middleware.js'), 'utf8');
+  const matcher = middleware.slice(
+    middleware.indexOf('matcher:'), middleware.indexOf('};'));
+  assert.ok(!matcher.includes('wa-forward'), 'matcher tidak boleh ' +
+    'mengecualikan /wa-forward dari gerbang auth: ' + matcher);
+
+  // Sesi habis: server + middleware mengarahkan login dengan
+  // next tujuan; login.html memvalidasi next hanya internal
+  // lalu kembali ke sana setelah berhasil.
+  assert.match(server, /'\/login\?next=' \+ next/);
+  assert.match(middleware, /loginUrl\.searchParams\.set\('next'/);
+  const login = fs.readFileSync(
+    path.join(root, 'public', 'login.html'), 'utf8');
+  assert.match(login, /function safeNext\(raw\)/);
+  assert.match(login, /raw\.startsWith\('\/\/'\)/);
+  assert.match(login, /location\.href = NEXT/);
+
+  // Nol dependency baru, functions Vercel tetap <= 12.
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.dependencies, undefined);
+  const apiFiles = fs.readdirSync(path.join(root, 'api'))
+    .filter(f => f.endsWith('.js'));
+  assert.ok(apiFiles.length <= 12, apiFiles.join(','));
 });

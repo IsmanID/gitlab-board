@@ -372,18 +372,12 @@ const UA_DESKTOP_SW = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ' +
   'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
 const UA_IPHONE_SW = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) ' +
   'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1';
-// Intent lengkap alpha.12 yang harus dibangun SW di Android,
-// format persis waIntentUrl public/wa.js.
-const intentWa = text => 'intent://send?text=' +
-  encodeURIComponent(text) +
-  '#Intent;scheme=whatsapp' +
-  ';action=android.intent.action.VIEW' +
-  ';category=android.intent.category.BROWSABLE' +
-  ';package=com.whatsapp' +
-  ';S.browser_fallback_url=' +
-  encodeURIComponent('https://wa.me/?text=' +
-    encodeURIComponent(text)) +
-  ';end';
+// URL halaman forward internal yang harus dibuka SW saat tombol
+// Kirim WA diklik (alpha.15): SW tidak membuka skema
+// kustom/intent langsung — halaman /wa-forward yang mencoba
+// intent dari konteks halaman.
+const forwardWa = text =>
+  '/wa-forward?text=' + encodeURIComponent(text);
 
 function loadSw({ maxActions = 2, showImpl = null, clients = [],
   userAgent = UA_ANDROID_SW, openWindowImpl = null } = {}) {
@@ -587,7 +581,7 @@ test('SW: showNotification menolak actions -> ulang tanpa tombol',
     assert.equal(calls[1].title, 'Situs down');
   });
 
-test('SW: tombol Kirim WA di Android intent lengkap dari wa_text ter-encode',
+test('SW: tombol Kirim WA membuka /wa-forward internal dari wa_text ter-encode',
   async () => {
     const sw = loadSw({ clients: ['https://board.example/sites'] });
     const text = '⚠️ a.id down (HTTP 500), dicek 00.09 WIB. ' +
@@ -604,11 +598,13 @@ test('SW: tombol Kirim WA di Android intent lengkap dari wa_text ter-encode',
     assert.deepEqual(n.options.data, {
       url: '/sites', actions: { sites: '/sites' }, wa_text: text,
     });
-    // Klik Kirim WA di Android: openWindow intent lengkap
-    // langsung ke aplikasi, tanpa halaman perantara
-    // api.whatsapp.com/wa.me.
+    // Klik Kirim WA: openWindow halaman forward internal persis,
+    // bukan intent/skema langsung dari SW (alpha.15: SW tanpa
+    // document/gesture, Chrome membatasi openWindow skema
+    // kustom/intent dari SW; halaman forward yang mencoba
+    // intent varian B yang terbukti dari halaman).
     await sw.dispatchClick(n.options, 'wa');
-    assert.deepEqual(sw.opened, [intentWa(text)]);
+    assert.deepEqual(sw.opened, [forwardWa(text)]);
     assert.deepEqual(sw.navigated, []);
     // Klik badan tetap perilaku lama.
     await sw.dispatchClick(n.options, '');
@@ -621,6 +617,9 @@ test('SW: wa_text rusak/URL mentah -> tombol WA dibuang aman',
     const rusak = [
       undefined, '', '   ', 42, 'x'.repeat(301),
       'klik https://evil.example/phish ya',
+      'whatsapp://send?text=halo',
+      'intent://send?text=halo#Intent;scheme=whatsapp;end',
+      'ftp://evil.example/file',
       'baris satu\nbaris dua',
     ];
     for (const wa_text of rusak) {
@@ -633,7 +632,7 @@ test('SW: wa_text rusak/URL mentah -> tombol WA dibuang aman',
       assert.equal(n.options.data.wa_text, undefined);
     }
     // Action WA yang menyelundupkan url eksternal: url diabaikan,
-    // yang dibuka tetap intent WhatsApp dari teks valid.
+    // yang dibuka tetap halaman forward internal dari teks valid.
     const n = await sw.dispatchPush({
       title: 'Situs down', body: 'x', url: '/sites', tag: 't',
       wa_text: '⚠️ a.id down, tolong dicek ya.',
@@ -644,12 +643,17 @@ test('SW: wa_text rusak/URL mentah -> tombol WA dibuang aman',
     });
     await sw.dispatchClick(n.options, 'wa');
     assert.deepEqual(sw.opened,
-      [intentWa('⚠️ a.id down, tolong dicek ya.')]);
-    // Data klik yang dimanipulasi (teks jadi URL): jatuh ke badan.
+      [forwardWa('⚠️ a.id down, tolong dicek ya.')]);
+    // Data klik yang dimanipulasi (teks jadi URL): fallback
+    // /summary, bukan URL mentah / badan.
     await sw.dispatchClick(
       { data: { url: '/sites', actions: {},
         wa_text: 'https://evil.example' } }, 'wa');
-    assert.equal(sw.opened[1], '/sites');
+    assert.equal(sw.opened[1], '/summary');
+    // Teks hilang sama sekali: fallback /summary juga.
+    await sw.dispatchClick(
+      { data: { url: '/sites', actions: {} } }, 'wa');
+    assert.equal(sw.opened[2], '/summary');
   });
 
 test('SW: maxActions 1 pada kejadian situs menyisakan Kirim WA',
@@ -665,68 +669,46 @@ test('SW: maxActions 1 pada kejadian situs menyisakan Kirim WA',
     assert.equal(n.options.data.wa_text, '⚠️ a.id down, tolong dicek ya.');
   });
 
-test('SW: intent/deeplink WA ditolak/null -> fallback wa.me; desktop wa.me langsung',
+test('SW: tombol WA selalu halaman forward internal di semua UA',
   async () => {
     const text = '⚠️ a.id down, tolong dicek ya.';
-    const deep = intentWa(text);
-    const web = 'https://wa.me/?text=' + encodeURIComponent(text);
     const payload = {
       title: 'Situs down', body: 'a down', url: '/sites', tag: 't',
       wa_text: text, actions: [WA_BTN, SITES_BTN],
     };
+    // Android, iOS, desktop: SW membuka URL internal yang sama
+    // persis. Penyesuaian platform (intent/deeplink/wa.me)
+    // terjadi di halaman /wa-forward, bukan di SW.
+    for (const userAgent of [UA_ANDROID_SW, UA_IPHONE_SW,
+      UA_DESKTOP_SW]) {
+      const sw = loadSw({ userAgent });
+      const n = await sw.dispatchPush(payload);
+      await sw.dispatchClick(n.options, 'wa');
+      assert.deepEqual(sw.opened, [forwardWa(text)], userAgent);
+      assert.ok(!sw.opened[0].includes('intent://'));
+      assert.ok(!sw.opened[0].includes('whatsapp://'));
+      assert.ok(!sw.opened[0].includes('wa.me'));
+    }
 
-    // Browser menolak intent dari SW (promise reject).
+    // openWindow halaman forward ditolak: fallback /summary,
+    // bukan skema kustom / URL eksternal.
     const menolak = loadSw({
       openWindowImpl: async target => {
-        if (target.startsWith('intent://')) {
-          throw new TypeError('intent tidak didukung');
+        if (target.startsWith('/wa-forward')) {
+          throw new TypeError('openWindow ditolak');
         }
         return { url: target };
       },
     });
-    const n1 = await menolak.dispatchPush(payload);
-    await menolak.dispatchClick(n1.options, 'wa');
-    assert.deepEqual(menolak.opened, [deep, web]);
+    const n = await menolak.dispatchPush(payload);
+    await menolak.dispatchClick(n.options, 'wa');
+    assert.deepEqual(menolak.opened, [forwardWa(text), '/summary']);
 
-    // openWindow resolve null (tidak ada jendela kebuka).
-    const nol = loadSw({
-      openWindowImpl: async target =>
-        target.startsWith('intent://') ? null : { url: target },
-    });
-    const n2 = await nol.dispatchPush(payload);
-    await nol.dispatchClick(n2.options, 'wa');
-    assert.deepEqual(nol.opened, [deep, web]);
-
-    // Desktop: langsung wa.me, intent/deeplink tidak dicoba.
-    const desk = loadSw({ userAgent: UA_DESKTOP_SW });
-    const n3 = await desk.dispatchPush(payload);
-    await desk.dispatchClick(n3.options, 'wa');
-    assert.deepEqual(desk.opened, [web]);
-
-    // Intent berhasil (resolve client): wa.me tidak ikut kebuka.
-    const okSw = loadSw();
-    const n4 = await okSw.dispatchPush(payload);
-    await okSw.dispatchClick(n4.options, 'wa');
-    assert.deepEqual(okSw.opened, [deep]);
-
-    // HP non-Android (iOS): tetap deeplink whatsapp://, dan
-    // penolakan jatuh ke wa.me.
-    const ios = loadSw({ userAgent: UA_IPHONE_SW });
-    const n5 = await ios.dispatchPush(payload);
-    await ios.dispatchClick(n5.options, 'wa');
-    assert.deepEqual(ios.opened,
-      ['whatsapp://send?text=' + encodeURIComponent(text)]);
-    const iosTolak = loadSw({
-      userAgent: UA_IPHONE_SW,
-      openWindowImpl: async target => {
-        if (target.startsWith('whatsapp://')) {
-          throw new TypeError('skema tidak didukung');
-        }
-        return { url: target };
-      },
-    });
-    const n6 = await iosTolak.dispatchPush(payload);
-    await iosTolak.dispatchClick(n6.options, 'wa');
-    assert.deepEqual(iosTolak.opened,
-      ['whatsapp://send?text=' + encodeURIComponent(text), web]);
+    // SW tidak lagi membangun intent/skema WhatsApp sama sekali.
+    const src = fs.readFileSync(
+      path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+    assert.ok(!src.includes('intent://send'));
+    assert.ok(!src.includes('whatsapp://send'));
+    assert.ok(!src.includes('https://wa.me'));
+    assert.ok(src.includes("'/wa-forward?text='"));
   });
