@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.13';
+const VERSION = '0.9.0-alpha.14';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',

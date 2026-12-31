@@ -16,6 +16,7 @@ const PUBLIC = path.join(__dirname, 'public');
 const PAGES = {
   '/': 'index.html',
   '/summary': 'summary.html',
+  '/wa-test': 'wa-test.html',
   '/report': 'report.html',
   '/sites': 'sites.html',
   '/login': 'login.html',
@@ -33,7 +34,7 @@ const PAGES = {
 };
 // Aset PWA publik: manifest/ikon diambil Chrome tanpa cookie dan service
 // worker harus bisa terdaftar sebelum login, jadi bebas gerbang auth.
-// Isinya statis tanpa data; /summary tetap di belakang TOTP.
+// Isinya statis tanpa data; /summary + /wa-test tetap di belakang TOTP.
 const PUBLIC_ASSETS = new Set([
   '/offline', '/qr.js', '/pwa.js', '/wa.js', '/sw.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png',

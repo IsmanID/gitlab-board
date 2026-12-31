@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.13-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.14-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -328,11 +328,32 @@ buat data lengkap dari dalam situs:
   `api.whatsapp.com`); fallback timer visibilitychange/
   pagehide + timeout hanya di jalur `whatsapp://` Firefox
   Android/iOS, jadi `wa.me` tidak ikut kebuka bila aplikasi
-  berhasil terbuka. Tiga jalur sebelumnya terbukti gagal di HP
-  Android (alpha.10 intent setengah + navigasi script,
+  berhasil terbuka. Jalur sebelumnya terbukti gagal di HP
+  Android user (alpha.10 intent setengah + navigasi script,
   alpha.11 `whatsapp://` polos jadi tab blank, alpha.12 intent
-  + timer masuk halaman perantara); di desktop membuka
-  `wa.me/?text=…` di tab baru (WhatsApp Web/desktop). Kalimat
+  + timer masuk halaman perantara, dan alpha.13 intent tanpa
+  timer pun tetap masuk halaman `api.whatsapp.com` — gejala
+  `browser_fallback_url` terpicu karena intent tidak
+  ter-resolve di perangkat itu, sebab persisnya belum
+  diketahui: kandidatnya package WhatsApp bukan `com.whatsapp`
+  (Business/clone), penanganan intent dari PWA standalone,
+  atau penangan skema lain). Karena itu alpha.14 menambah
+  halaman diagnostik terautentikasi **`/wa-test`** (link dari
+  `/summary`): enam tombol uji berlabel A–F dengan teks contoh
+  sama — A Web Share API `navigator.share({text})` (share
+  sheet Android, pilih WhatsApp), B intent `com.whatsapp`
+  (jalur sekarang), C intent tanpa package (chooser penangan
+  skema `whatsapp`), D intent `com.whatsapp.w4b` (Business),
+  E `whatsapp://send?text=` polos, F `https://wa.me/?text=`
+  (perantara, pembanding) — plus info perangkat yang terbaca
+  halaman (mode PWA standalone vs browser, platform,
+  `navigator.share` tersedia atau tidak, user agent). Tap
+  satu-satu, kabari huruf mana yang masuk aplikasi; tombol
+  Kirim WA utama sengaja **belum diubah** sampai hasil tes di
+  HP asli itu ada (Web Share API kandidat terkuat secara
+  teori: share sheet OS, tanpa resolusi intent/skema). Di
+  desktop membuka `wa.me/?text=…` di tab baru (WhatsApp
+  Web/desktop). Kalimat
   alert singkatnya sudah terisi dari status terakhir — mis.
   "⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. Tolong dicek ya.",
   "✅ contoh.id normal (HTTP 200), dicek 00.09 WIB.", SSL kritis

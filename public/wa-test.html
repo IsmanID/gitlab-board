@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tes Kirim WA — GitLab Board</title>
+<meta name="theme-color" content="#14181f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GitLab Board">
+<style>
+  :root{
+    --bg:#f5f6f8;--surface:#fff;--ink:#14181f;--muted:#5b6572;--faint:#8b95a3;
+    --border:#e3e7ec;--border-strong:#ccd3dc;
+    --accent:#3346d3;--accent-ink:#27379f;
+    --ok:#147a3d;--ok-soft:#e5f4ea;--fail:#d92d20;
+    --r:12px;
+    --shadow-sm:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.04);
+    --ease-out:cubic-bezier(.2,0,0,1);
+  }
+  *{box-sizing:border-box}
+  html{overflow-x:clip}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    letter-spacing:-.005em;-webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  button{font:inherit;cursor:pointer;color:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  header.top{position:sticky;top:0;z-index:30;background:var(--surface);
+    border-bottom:1px solid var(--border)}
+  .bar{max-width:720px;margin:0 auto;padding:0 16px;min-height:60px;
+    display:flex;align-items:center;gap:10px}
+  .logo{width:32px;height:32px;border-radius:9px;background:var(--ink);color:#fff;flex:none;
+    display:grid;place-items:center;font-weight:700;font-size:16px;
+    box-shadow:inset 0 -3px 0 var(--accent)}
+  .brand{min-width:0}
+  h1{font-size:16px;margin:0;letter-spacing:-.02em;font-weight:700;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .ver{color:var(--faint);font-size:12px;white-space:nowrap}
+  .back{margin-left:auto;flex:none;min-height:44px;padding:0 14px;
+    display:inline-flex;align-items:center;border:1px solid var(--border-strong);
+    border-radius:9px;background:var(--surface);color:var(--ink);
+    font-size:14px;font-weight:600}
+  .back:hover{text-decoration:none;border-color:var(--faint)}
+
+  .wrap{max-width:720px;margin:0 auto;padding:18px 16px 28px;min-width:0}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    box-shadow:var(--shadow-sm);padding:16px;min-width:0;margin-top:14px}
+  .card:first-child{margin-top:0}
+  .card h2{font-size:13px;margin:0;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--muted);font-weight:700}
+  .lead{margin:10px 0 0;overflow-wrap:anywhere}
+  .lead b{font-weight:700}
+  .sample{margin:12px 0 0;padding:10px 12px;border:1px solid var(--border);
+    border-radius:10px;background:var(--bg);font-size:14px;overflow-wrap:anywhere}
+  .sample .sample-label{color:var(--muted);font-size:12.5px;font-weight:600;
+    text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:2px}
+
+  .device{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}
+  .device li{display:flex;gap:10px;min-width:0}
+  .device .k{flex:0 0 118px;color:var(--muted);font-weight:600}
+  .device .v{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+  .device .ua{font-size:12.5px;color:var(--muted)}
+
+  .tests{display:grid;gap:10px;margin-top:14px}
+  .test{display:flex;align-items:center;gap:12px;width:100%;min-width:0;
+    min-height:64px;padding:12px 14px;text-align:left;
+    border:1px solid var(--border-strong);border-radius:var(--r);
+    background:var(--surface);color:var(--ink);
+    transition:border-color .15s,transform .12s var(--ease-out)}
+  .test:hover{text-decoration:none;border-color:var(--accent)}
+  .test:active{transform:scale(.99)}
+  .test[disabled]{opacity:.55;cursor:default;transform:none}
+  .test .letter{flex:none;width:40px;height:40px;border-radius:10px;
+    display:grid;place-items:center;background:var(--ink);color:#fff;
+    font-size:18px;font-weight:700}
+  .test.primary .letter{background:var(--ok)}
+  .test .what{flex:1 1 auto;min-width:0}
+  .test .what b{display:block;font-size:15px;letter-spacing:-.01em;overflow-wrap:anywhere}
+  .test .what span{display:block;color:var(--muted);font-size:13px;
+    line-height:1.45;overflow-wrap:anywhere}
+  .test .go{flex:none;color:var(--faint);font-size:20px}
+  .feedback{font-size:13.5px;margin:12px 0 0;color:var(--muted);overflow-wrap:anywhere}
+  .feedback:empty{display:none}
+  .feedback.err{color:var(--fail)}
+  .foot{color:var(--faint);font-size:12.5px;text-align:center;margin:18px 0 0;
+    overflow-wrap:anywhere}
+  @media (max-width:360px){
+    .bar{padding:0 12px}.wrap{padding:14px 12px 24px}
+    .device .k{flex-basis:96px}
+    .test{padding:12px 10px;gap:10px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition-duration:.01ms!important}
+  }
+</style></head><body>
+<header class="top">
+  <div class="bar">
+    <span class="logo" aria-hidden="true">G</span>
+    <div class="brand"><h1>Tes Kirim WA</h1>
+      <span class="ver">GitLab Board v0.9.0-alpha.14</span></div>
+    <a class="back" href="/summary">← Ringkasan</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" aria-label="Cara tes">
+    <h2>Diagnosis deeplink WhatsApp</h2>
+    <p class="lead">Tap <b>satu-satu</b> tombol A sampai F di bawah,
+      lalu kabari <b>huruf mana yang masuk aplikasi WhatsApp</b>
+      (bukan halaman web perantara). Kalau masuk aplikasi, jangan
+      kirim beneran — tekan Back saja, lalu lanjut huruf berikutnya.
+      Semua tombol memakai teks contoh yang sama.</p>
+    <p class="sample"><span class="sample-label">Teks contoh</span><span id="sampleText"></span></p>
+  </section>
+
+  <section class="card" aria-label="Info perangkat">
+    <h2>Perangkat ini (yang terbaca halaman)</h2>
+    <ul class="device">
+      <li><span class="k">Mode</span><span class="v" id="devMode">Memeriksa…</span></li>
+      <li><span class="k">Platform</span><span class="v" id="devPlatform">Memeriksa…</span></li>
+      <li><span class="k">Web Share</span><span class="v" id="devShare">Memeriksa…</span></li>
+      <li><span class="k">User agent</span><span class="v ua" id="devUa">Memeriksa…</span></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-label="Tombol uji">
+    <h2>Tombol uji</h2>
+    <div class="tests">
+      <button class="test primary" id="testA" type="button">
+        <span class="letter" aria-hidden="true">A</span>
+        <span class="what"><b>Web Share API (share sheet)</b>
+          <span>navigator.share — menu bagikan Android muncul,
+            pilih WhatsApp di sana</span></span>
+        <span class="go" aria-hidden="true">›</span>
+      </button>
+      <a class="test" id="testB" href="#">
+        <span class="letter" aria-hidden="true">B</span>
+        <span class="what"><b>Intent package com.whatsapp</b>
+          <span>jalur tombol Kirim WA sekarang (alpha.13)</span></span>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+      <a class="test" id="testC" href="#">
+        <span class="letter" aria-hidden="true">C</span>
+        <span class="what"><b>Intent tanpa package</b>
+          <span>chooser penangan skema whatsapp — aplikasi apa pun
+            yang mengaku bisa</span></span>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+      <a class="test" id="testD" href="#">
+        <span class="letter" aria-hidden="true">D</span>
+        <span class="what"><b>Intent package com.whatsapp.w4b</b>
+          <span>WhatsApp Business</span></span>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+      <a class="test" id="testE" href="#">
+        <span class="letter" aria-hidden="true">E</span>
+        <span class="what"><b>whatsapp://send?text= polos</b>
+          <span>deeplink skema kustom tanpa intent</span></span>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+      <a class="test" id="testF" href="#">
+        <span class="letter" aria-hidden="true">F</span>
+        <span class="what"><b>https://wa.me/?text=</b>
+          <span>halaman perantara web — pembanding yang sudah
+            terbukti kebuka</span></span>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+    </div>
+    <p class="feedback" id="feedback" aria-live="polite"></p>
+  </section>
+
+  <p class="foot">Halaman diagnostik sementara — tombol Kirim WA utama
+    belum diubah. Info perangkat hanya tampil di sini, tidak dikirim
+    ke server.</p>
+</main>
+
+<script src="/wa.js"></script>
+<script>
+'use strict';
+var TEXT = 'Tes Kirim WA dari GitLab Board — abaikan saja, ' +
+  'ini cuma tes masuk aplikasi.';
+var $ = function (id) { return document.getElementById(id); };
+$('sampleText').textContent = TEXT;
+
+// Href B–F dipasang apa adanya dari builder bersama (public/wa.js)
+// dan dinavigasikan browser sendiri dari tap user, persis seperti
+// tombol Kirim WA utama — tanpa preventDefault, tanpa timer.
+var variants = GbWa.waTestVariants(TEXT);
+variants.forEach(function (v) {
+  if (v.url) $('test' + v.id).href = v.url;
+});
+
+// Info perangkat yang terbaca halaman: standalone PWA vs browser
+// dari display-mode (navigator.standalone buat iOS), ketersediaan
+// navigator.share buat varian A.
+var standalone = (window.matchMedia &&
+    window.matchMedia('(display-mode: standalone)').matches) ||
+  navigator.standalone === true;
+var info = GbWa.waDeviceInfo({
+  userAgent: navigator.userAgent,
+  userAgentData: navigator.userAgentData,
+  maxTouchPoints: navigator.maxTouchPoints,
+  standalone: standalone,
+  share: navigator.share,
+  canShare: navigator.canShare,
+  secureContext: window.isSecureContext === true,
+});
+$('devMode').textContent = info.standalone
+  ? 'Aplikasi terinstall (PWA standalone)'
+  : 'Browser (bukan PWA standalone)';
+$('devPlatform').textContent = info.platform +
+  (info.secureContext ? ' · secure context (https)' : ' · BUKAN secure context');
+$('devShare').textContent = info.share
+  ? 'navigator.share tersedia — tombol A bisa dipakai'
+  : 'navigator.share TIDAK tersedia di browser ini';
+$('devUa').textContent = info.userAgent || '(kosong)';
+
+// A: Web Share API. Harus dipanggil langsung dari tap user
+// (transient activation), teks saja tanpa url supaya WhatsApp
+// menerima kalimatnya utuh sebagai pesan.
+var btnA = $('testA');
+if (!info.share) btnA.disabled = true;
+btnA.addEventListener('click', async function () {
+  var fb = $('feedback');
+  fb.className = 'feedback';
+  fb.textContent = '';
+  if (typeof navigator.share !== 'function') {
+    fb.className = 'feedback err';
+    fb.textContent = 'A: navigator.share tidak tersedia di browser ini.';
+    return;
+  }
+  try {
+    await navigator.share({ text: TEXT });
+    fb.textContent = 'A: share sheet ditutup. Kalau tadi masuk ' +
+      'aplikasi WhatsApp, kabari huruf A ya.';
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      fb.textContent = 'A: share sheet dibatalkan.';
+    } else {
+      fb.className = 'feedback err';
+      fb.textContent = 'A: gagal — ' +
+        ((e && (e.name + ': ' + e.message)) || e);
+    }
+  }
+});
+</script>
+<script src="/pwa.js" defer></script>
+</body></html>

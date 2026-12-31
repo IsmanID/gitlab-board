@@ -500,7 +500,181 @@ test('halaman Sites: href per platform + klik TIDAK diintersep', () => {
     const body = fs.readFileSync(
       path.join(__dirname, '..', 'public', f), 'utf8');
     assert.ok(body.includes('intent://send?text='), f);
-    assert.ok(body.includes('package=com.whatsapp'), f);
+    // wa.js: package jadi parameter sejak alpha.14 (default
+    // com.whatsapp, varian diagnostik null/w4b) — literal
+    // 'package=com.whatsapp' hanya tersisa di sw.js.
+    if (f === 'wa.js') {
+      assert.ok(body.includes("';package=' + pkg"), f);
+      assert.ok(body.includes("'com.whatsapp'"), f);
+    } else {
+      assert.ok(body.includes('package=com.whatsapp'), f);
+    }
     assert.ok(body.includes('S.browser_fallback_url='), f);
   }
+});
+
+// ---------- diagnostik /wa-test (alpha.14) ----------
+// User: intent lengkap alpha.13 tanpa timer tetap masuk halaman
+// api.whatsapp.com, bukan aplikasi. Tombol utama tidak diubah;
+// enam varian diuji di HP user dulu.
+
+test('waTestVariants A–F: teks sama, URL persis per varian', () => {
+  const text = 'Tes Kirim WA dari GitLab Board — abaikan saja, ' +
+    'ini cuma tes masuk aplikasi.';
+  const variants = wa.waTestVariants(text);
+  assert.deepEqual(variants.map(v => v.id),
+    ['A', 'B', 'C', 'D', 'E', 'F']);
+  const byId = Object.fromEntries(variants.map(v => [v.id, v]));
+
+  // A Web Share API: tanpa URL, halaman memanggil
+  // navigator.share({text}) dari tap user.
+  assert.equal(byId.A.kind, 'share');
+  assert.equal(byId.A.url, null);
+
+  // B = jalur alpha.13 persis (default waIntentUrl tidak berubah).
+  assert.equal(byId.B.url, wa.waIntentUrl(text));
+  assert.ok(byId.B.url.includes(';package=com.whatsapp;'));
+  assert.ok(!byId.B.url.includes('com.whatsapp.w4b'));
+
+  // C intent lengkap TANPA package: fragment lima bagian,
+  // chooser penangan skema whatsapp yang memutuskan.
+  assert.ok(!byId.C.url.includes('package='));
+  assert.deepEqual(
+    byId.C.url.split('#Intent;')[1].split(';')
+      .map(x => x.split('=')[0]),
+    ['scheme', 'action', 'category', 'S.browser_fallback_url', 'end']);
+  assert.ok(byId.C.url.includes(
+    ';action=android.intent.action.VIEW' +
+    ';category=android.intent.category.BROWSABLE;'));
+
+  // D WhatsApp Business.
+  assert.ok(byId.D.url.includes(';package=com.whatsapp.w4b;'));
+
+  // E deeplink polos, F perantara wa.me pembanding.
+  assert.equal(byId.E.url, wa.waDeepUrl(text));
+  assert.equal(byId.F.url, wa.waUrl(text));
+
+  // Teks contoh sama persis ter-decode balik di B–F, dan
+  // fallback B/C/D semuanya wa.me teks yang sama.
+  for (const id of ['B', 'C', 'D', 'E', 'F']) {
+    assert.equal(
+      decodeURIComponent(byId[id].url.split('?text=')[1].split('#')[0]),
+      text, id);
+  }
+  for (const id of ['B', 'C', 'D']) {
+    const frag = byId[id].url.split('#Intent;')[1];
+    assert.equal(
+      decodeURIComponent(frag.split(';')
+        .find(x => x.startsWith('S.browser_fallback_url='))
+        .slice('S.browser_fallback_url='.length)),
+      wa.waUrl(text), id);
+  }
+
+  // Package aneh tidak disuntikkan mentah ke fragment Intent.
+  const jahat = wa.waIntentUrl(text, { package: 'x;end#Intent' });
+  assert.ok(jahat.includes(';package=com.whatsapp;'));
+  assert.ok(!jahat.includes('x;end'));
+});
+
+test('waDeviceInfo: UA, platform, standalone, share, secure context', () => {
+  const info = wa.waDeviceInfo({
+    userAgent: UA_ANDROID, standalone: true,
+    share: () => {}, canShare: () => true, secureContext: true,
+  });
+  assert.equal(info.userAgent, UA_ANDROID);
+  assert.equal(info.platform, 'android');
+  assert.equal(info.standalone, true);
+  assert.equal(info.share, true);
+  assert.equal(info.canShare, true);
+  assert.equal(info.secureContext, true);
+
+  const browser = wa.waDeviceInfo({ userAgent: UA_DESKTOP });
+  assert.equal(browser.platform, 'desktop');
+  assert.equal(browser.standalone, false);
+  assert.equal(browser.share, false);
+  assert.equal(browser.secureContext, false);
+});
+
+test('halaman /wa-test: tombol A–F berlabel, info perangkat, auth gate', () => {
+  const root = path.join(__dirname, '..');
+  const page = fs.readFileSync(
+    path.join(root, 'public', 'wa-test.html'), 'utf8');
+
+  // Enam tombol berlabel jelas, teks contoh sama, instruksi
+  // tap satu-satu + kabari huruf mana yang masuk aplikasi.
+  for (const id of ['A', 'B', 'C', 'D', 'E', 'F']) {
+    assert.ok(page.includes(`id="test${id}"`), id);
+  }
+  assert.match(page, /Web Share API \(share sheet\)/);
+  assert.match(page, /Intent package com\.whatsapp</);
+  assert.match(page, /Intent tanpa package/);
+  assert.match(page, /Intent package com\.whatsapp\.w4b/);
+  assert.match(page, /whatsapp:\/\/send\?text= polos/);
+  assert.match(page, /https:\/\/wa\.me\/\?text=/);
+  assert.match(page, /Tap <b>satu-satu<\/b>/);
+  assert.match(page, /huruf mana yang masuk aplikasi WhatsApp/);
+  assert.match(page, /tombol Kirim WA utama\s+belum diubah/);
+
+  // A memanggil navigator.share({text}) langsung; B–F href dari
+  // builder bersama tanpa preventDefault/timer (persis tombol
+  // utama), tidak ada URL aktif api.whatsapp.com.
+  assert.match(page, /navigator\.share\(\{ text: TEXT \}\)/);
+  assert.match(page, /GbWa\.waTestVariants\(TEXT\)/);
+  assert.ok(!page.includes('.preventDefault('));
+  assert.ok(!page.includes('armWaFallback'));
+  assert.ok(!page.includes('https://api.whatsapp.com'));
+
+  // Info perangkat: mode standalone vs browser, platform,
+  // navigator.share tersedia/tidak, userAgent.
+  for (const id of ['devMode', 'devPlatform', 'devShare', 'devUa']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.match(page, /display-mode: standalone/);
+  assert.match(page, /PWA standalone/);
+  assert.match(page, /navigator\.share tersedia/);
+  assert.match(page, /navigator\.share TIDAK tersedia/);
+  assert.match(page, /GbWa\.waDeviceInfo\(/);
+
+  // Mobile tanpa overflow: clip horizontal, box-sizing,
+  // min-width:0 + overflow-wrap di teks panjang (UA/package),
+  // tombol full-width tap target besar.
+  assert.match(page, /overflow-x:clip/);
+  assert.match(page, /\*\{box-sizing:border-box\}/);
+  assert.match(page, /overflow-wrap:anywhere/);
+  assert.match(page, /\.test\{[^}]*width:100%;min-width:0/);
+  assert.match(page, /min-height:64px/);
+  assert.match(page, /@media \(max-width:360px\)/);
+
+  // Auth gate: route terdaftar di server.js + vercel.json tapi
+  // TIDAK di PUBLIC_ASSETS dan TIDAK dikecualikan matcher
+  // middleware — /wa-test di belakang login TOTP seperti
+  // /summary. Link masuk dari Summary.
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /'\/wa-test': 'wa-test\.html'/);
+  const publicAssets = server.slice(
+    server.indexOf('PUBLIC_ASSETS'), server.indexOf('const TYPES'));
+  assert.ok(!publicAssets.includes('/wa-test'), publicAssets);
+  const vercel = JSON.parse(
+    fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  assert.ok(vercel.rewrites.some(r =>
+    r.source === '/wa-test' && r.destination === '/wa-test.html'));
+  const middleware = fs.readFileSync(
+    path.join(root, 'middleware.js'), 'utf8');
+  assert.ok(!middleware.includes('wa-test'), 'matcher tidak boleh ' +
+    'mengecualikan /wa-test dari gerbang auth');
+  const summary = fs.readFileSync(
+    path.join(root, 'public', 'summary.html'), 'utf8');
+  assert.match(summary, /href="\/wa-test"/);
+
+  // Versi alpha.14 konsisten di semua permukaan.
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.version, '0.9.0-alpha.14');
+  assert.match(page, /v0\.9\.0-alpha\.14/);
+  for (const f of ['lib/core.js', 'public/sw.js']) {
+    assert.ok(fs.readFileSync(path.join(root, f), 'utf8')
+      .includes('0.9.0-alpha.14'), f);
+  }
+  assert.ok(fs.readFileSync(path.join(root, 'README.md'), 'utf8')
+    .includes('versi-0.9.0--alpha.14'));
 });

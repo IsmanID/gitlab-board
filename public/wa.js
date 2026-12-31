@@ -1,8 +1,9 @@
 // wa.js — kalimat alert WhatsApp singkat, dipakai bersama halaman
-// Sites (tombol "Kirim WA" tiap kartu) dan pemeriksa berkala
-// (lib/monitor.js, tombol aksi push notification) supaya nada +
-// isinya konsisten. UMD mungil tanpa dependency: di browser jadi
-// window.GbWa, di Node di-require monitor.
+// Sites (tombol "Kirim WA" tiap kartu), pemeriksa berkala
+// (lib/monitor.js, tombol aksi push notification), dan halaman
+// diagnostik /wa-test (alpha.14) supaya nada + isinya konsisten.
+// UMD mungil tanpa dependency: di browser jadi window.GbWa, di
+// Node di-require monitor.
 //
 // Kalimatnya SATU kalimat pendek bahasa Indonesia, hanya memuat
 // domain + status + jam cek WIB — tidak ada token/data sensitif.
@@ -177,15 +178,55 @@
   // dengan intent-filter WhatsApp biasa (lihat catatan di
   // bawah); Firefox Android/iOS tetap whatsapp:// tanpa kunci
   // package, di sana Business masih bisa jadi penangan skema.
-  function waIntentUrl(text) {
+  // opts.package: undefined = com.whatsapp (jalur utama alpha.12/13,
+  // tidak berubah), null = TANPA package (chooser penangan skema
+  // whatsapp — varian diagnostik C alpha.14), string package valid
+  // lain (mis. com.whatsapp.w4b Business — varian D). Package di
+  // luar pola nama package Android jatuh ke default, tidak pernah
+  // disuntikkan mentah ke fragment Intent.
+  function waIntentUrl(text, opts) {
+    var pkg = opts && 'package' in opts ? opts.package : 'com.whatsapp';
+    if (pkg !== null &&
+        !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(String(pkg))) {
+      pkg = 'com.whatsapp';
+    }
     return 'intent://send?text=' +
       encodeURIComponent(clean(text, MAX_WA_TEXT)) +
       '#Intent;scheme=whatsapp' +
       ';action=android.intent.action.VIEW' +
       ';category=android.intent.category.BROWSABLE' +
-      ';package=com.whatsapp' +
+      (pkg === null ? '' : ';package=' + pkg) +
       ';S.browser_fallback_url=' + encodeURIComponent(waUrl(text)) +
       ';end';
+  }
+
+  // Varian uji halaman diagnostik /wa-test (alpha.14): user
+  // melaporkan intent lengkap alpha.13 tanpa timer TETAP masuk
+  // halaman perantara api.whatsapp.com, bukan aplikasi. Itu
+  // gejala browser_fallback_url yang terpicu (intent tidak
+  // ter-resolve di perangkat itu), bukan bukti formatnya salah —
+  // format intent + browser_fallback_url sesuai dokumentasi
+  // Chrome for Developers "Android Intents with Chrome", dan
+  // whatsapp://send?text= adalah skema deeplink WhatsApp yang
+  // dikenal. Sebab persisnya di HP user belum diketahui
+  // (package Business/clone, PWA standalone menangani intent
+  // beda, penangan skema whatsapp bukan WhatsApp biasa, dsb),
+  // jadi enam varian ini diuji satu-satu di perangkat asli
+  // sebelum perilaku tombol Kirim WA utama diubah. Teks contoh
+  // sama persis di semua varian. A tidak punya URL: Web Share
+  // API navigator.share({text}) membuka share sheet Android,
+  // user memilih WhatsApp di sana — jalur yang tidak bergantung
+  // resolusi intent/skema sama sekali.
+  function waTestVariants(text) {
+    return [
+      { id: 'A', kind: 'share', url: null },
+      { id: 'B', kind: 'intent', url: waIntentUrl(text) },
+      { id: 'C', kind: 'intent', url: waIntentUrl(text, { package: null }) },
+      { id: 'D', kind: 'intent',
+        url: waIntentUrl(text, { package: 'com.whatsapp.w4b' }) },
+      { id: 'E', kind: 'deeplink', url: waDeepUrl(text) },
+      { id: 'F', kind: 'web', url: waUrl(text) },
+    ];
   }
 
   // CATATAN alpha.10 -> alpha.11 -> alpha.12 (dua-duanya
@@ -225,6 +266,23 @@
   //   fallback-nya sendiri tanpa balapan navigasi JS. Timer
   //   hanya tersisa di jalur whatsapp:// (Firefox Android/iOS)
   //   yang memang tidak punya fallback bawaan.
+  // - alpha.14: user melaporkan alpha.13 pun TETAP masuk
+  //   halaman api.whatsapp.com, bukan aplikasi. Berarti dugaan
+  //   timer alpha.13 bukan (satu-satunya) sebab: tanpa timer,
+  //   yang bisa membuka halaman perantara tinggal
+  //   browser_fallback_url Chrome sendiri, yang terpicu bila
+  //   intent tidak ter-resolve / aplikasi tidak ter-launch di
+  //   perangkat itu (dokumentasi Chrome: fallback dibuka saat
+  //   intent tidak ter-resolve atau aplikasi eksternal tidak
+  //   ter-launch). Kenapa tidak ter-resolve belum diketahui —
+  //   kandidatnya package WhatsApp di HP itu bukan
+  //   com.whatsapp (Business com.whatsapp.w4b / clone),
+  //   penanganan intent dari PWA standalone, atau penangan
+  //   skema whatsapp lain. Tombol utama TIDAK diubah dulu;
+  //   halaman diagnostik /wa-test (waTestVariants di atas)
+  //   menguji enam varian di HP user, hasilnya yang menentukan
+  //   jalur berikutnya (Web Share API kandidat terkuat secara
+  //   teori: share sheet OS, tanpa resolusi intent/skema).
 
   // Deteksi platform dari navigator (atau env suntikan buat tes:
   // {userAgent, userAgentData:{mobile,platform}, maxTouchPoints}).
@@ -272,6 +330,29 @@
   // yang diam-diam memasang timer di atas intent (alpha.13).
   function waUsesIntent(env) {
     return platformOf(env) === 'android' && !isFirefoxAndroid(env);
+  }
+
+  // Info perangkat buat halaman diagnostik /wa-test: yang
+  // terbaca halaman saja (UA, platform tebakan, standalone PWA
+  // atau browser, navigator.share tersedia atau tidak, secure
+  // context). env suntikan buat tes: navigator-like +
+  // {standalone, secureContext}; di browser halaman mengisi
+  // standalone dari matchMedia('(display-mode: standalone)')
+  // / navigator.standalone. Tidak ada yang dikirim ke server.
+  function waDeviceInfo(env) {
+    var nav = env || (typeof navigator !== 'undefined' ? navigator : null);
+    if (!nav) {
+      return { userAgent: '', platform: 'desktop', standalone: false,
+        share: false, canShare: false, secureContext: false };
+    }
+    return {
+      userAgent: String(nav.userAgent || ''),
+      platform: platformOf(nav),
+      standalone: nav.standalone === true,
+      share: typeof nav.share === 'function',
+      canShare: typeof nav.canShare === 'function',
+      secureContext: nav.secureContext === true,
+    };
   }
 
   // URL yang dipasang sebagai href tombol per platform, selalu
@@ -452,6 +533,8 @@
     waUrl: waUrl,
     waDeepUrl: waDeepUrl,
     waIntentUrl: waIntentUrl,
+    waTestVariants: waTestVariants,
+    waDeviceInfo: waDeviceInfo,
     isFirefoxAndroid: isFirefoxAndroid,
     waUsesIntent: waUsesIntent,
     armWaFallback: armWaFallback,

@@ -4,6 +4,72 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.14 — 2027-01-01
+
+Diagnosis deeplink WhatsApp Android: laporan user setelah
+alpha.13, tap Kirim WA "belum bisa masuk aplikasi" — intent
+lengkap tanpa timer tetap masuk halaman `api.whatsapp.com`,
+bukan aplikasi. Rilis ini tahap cek, bukan tebakan perbaikan
+kelima: tombol Kirim WA utama **tidak diubah** sampai ada
+bukti dari HP user varian mana yang benar-benar masuk
+aplikasi.
+
+- **Bacaan gejalanya:** format intent alpha.12/13 sudah sesuai
+  dokumentasi Chrome for Developers (Android Intents with
+  Chrome: `intent://…#Intent;scheme=…;package=…;
+  S.browser_fallback_url=<ter-encode>;end`, hanya activity
+  `BROWSABLE` yang bisa dibuka dari browser, fallback dibuka
+  saat intent tidak ter-resolve / aplikasi tidak ter-launch),
+  dan `whatsapp://send?text=…` adalah skema deeplink WhatsApp
+  yang dikenal. Tanpa timer JS (alpha.13), yang membuka
+  halaman perantara tinggal `browser_fallback_url` Chrome
+  sendiri — artinya intent `package=com.whatsapp` tidak
+  ter-resolve / tidak ter-launch di perangkat user. Sebab
+  persisnya belum diketahui dan tidak dikarang: kandidat
+  terurutnya (1) WhatsApp di HP itu bukan package
+  `com.whatsapp` (Business `com.whatsapp.w4b` / clone),
+  (2) penanganan intent dari PWA standalone berbeda dari tab
+  Chrome biasa, (3) penangan skema `whatsapp` lain yang
+  merebut resolusi, (4) fallback terpicu walau aplikasi ada
+  (launch gagal di sisi Chrome/Android).
+- **Halaman diagnostik terautentikasi `/wa-test`** (di
+  belakang login TOTP seperti `/summary`, link dari
+  `/summary`): enam tombol uji berlabel jelas dengan teks
+  contoh yang sama — **A** Web Share API
+  `navigator.share({text})` (share sheet Android, user
+  memilih WhatsApp; jalur yang tidak bergantung resolusi
+  intent/skema), **B** intent lengkap `com.whatsapp` (jalur
+  alpha.13), **C** intent lengkap tanpa package (chooser
+  penangan skema `whatsapp`), **D** intent
+  `com.whatsapp.w4b` (Business), **E**
+  `whatsapp://send?text=` polos, **F** `https://wa.me/?text=`
+  (perantara, pembanding terbukti). Href B–F dari builder
+  bersama `GbWa.waTestVariants` di `public/wa.js`,
+  dinavigasikan browser sendiri dari tap user tanpa
+  `preventDefault`/timer, persis tombol utama. Halaman
+  menampilkan info perangkat yang terbaca: mode PWA
+  standalone vs browser, platform, `navigator.share`
+  tersedia atau tidak, user agent — hanya tampil di halaman,
+  tidak dikirim ke server. Instruksi di halaman: tap
+  satu-satu, kabari huruf mana yang masuk aplikasi.
+- **`public/wa.js`:** `waIntentUrl(text, {package})` — default
+  tetap `com.whatsapp` persis alpha.13, `package: null` tanpa
+  package, package lain ter-validasi pola nama package
+  Android (tidak bisa menyuntik fragment Intent); builder
+  `waTestVariants` + `waDeviceInfo` buat halaman diagnostik.
+  Perilaku tombol Kirim WA Sites + push notification tidak
+  berubah.
+- Tes: varian A–F persis (teks sama ter-decode balik, fragment
+  C lima bagian tanpa package, D `com.whatsapp.w4b`, package
+  jahat jatuh ke default), `waDeviceInfo`, halaman `/wa-test`
+  (label A–F, `navigator.share({text})`, info perangkat,
+  mobile tanpa overflow), auth gate (route di `server.js` +
+  `vercel.json`, tidak di `PUBLIC_ASSETS`, tidak dikecualikan
+  matcher middleware), link dari Summary, versi konsisten.
+  Rekomendasi sementara: Web Share API (A) jalur paling andal
+  masuk aplikasi lewat share sheet — tapi keputusan jalur
+  utama menunggu hasil tes user di HP asli.
+
 ## v0.9.0-alpha.13 — 2027-01-01
 
 Perbaikan deeplink WhatsApp Android percobaan keempat: laporan

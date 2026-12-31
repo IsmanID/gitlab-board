@@ -20,6 +20,10 @@
       "destination": "/summary.html"
     },
     {
+      "source": "/wa-test",
+      "destination": "/wa-test.html"
+    },
+    {
       "source": "/offline",
       "destination": "/offline.html"
     },
