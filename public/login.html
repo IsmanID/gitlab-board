@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14181f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GitLab Board">
 <title>Masuk — GitLab Board</title>
 <style>
   :root{--bg:#f5f6f8;--surface:#fff;--ink:#14181f;--muted:#5b6572;--faint:#8b95a3;
@@ -174,4 +182,6 @@ fetch('/api/setup').then(function(r){ return r.json(); }).then(function(d){
   if (d.mode === 'open') location.href = '/';
 }).catch(function(){});
 render();
-</script></body></html>
+</script>
+<script src="/pwa.js" defer></script>
+</body></html>

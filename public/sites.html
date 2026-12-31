@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14181f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GitLab Board">
 <title>GitLab Board</title>
 <style>
   :root{
@@ -451,14 +459,14 @@
     .kpi .num{font-size:25px}
   }
   @media (max-width:480px){
-    nav a{padding:8px 9px;font-size:13px}
+    nav a{padding:8px 7px;font-size:12.5px}
     .logout{width:40px;padding:0}
     .logout .logout-label{display:none}
   }
   @media (max-width:360px){
     .bar{padding:0 10px;gap:6px}
     .logo{width:28px;height:28px;border-radius:8px;font-size:14px}
-    nav a{padding:8px 7px;font-size:12.5px}
+    nav a{padding:8px 5px;font-size:12px}
     .bar-right{gap:6px}
   }
 
@@ -494,6 +502,7 @@
     <div class="brand"><h1>GitLab Board</h1><span class="ver" id="ver"></span></div>
     <nav aria-label="Halaman">
       <span class="nav-thumb" id="navThumb"></span>
+      <a href="/summary" data-nav="summary">Summary</a>
       <a href="/" data-nav="board">Board</a>
       <a href="/report" data-nav="report">Report</a>
       <a href="/sites" data-nav="sites">Sites</a>
@@ -2148,4 +2157,6 @@ setInterval(() => {
   if (page === 'sites' && wpData && !wpIsStale()) return;
   refresh();
 }, 60000);
-</script></body></html>
+</script>
+<script src="/pwa.js" defer></script>
+</body></html>

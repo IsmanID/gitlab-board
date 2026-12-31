@@ -1,1 +1,88 @@
-{"functions": {"api/*.js": {"maxDuration": 60}}, "regions": ["sin1"], "redirects": [{"source": "/wordpress", "destination": "/sites", "permanent": false}], "rewrites": [{"source": "/report", "destination": "/report.html"}, {"source": "/sites", "destination": "/sites.html"}, {"source": "/login", "destination": "/login.html"}, {"source": "/setup", "destination": "/setup.html"}, {"source": "/api/sites/check", "destination": "/api/sites-check"}, {"source": "/api/wp/check", "destination": "/api/wp-check"}]}
+{
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 60
+    }
+  },
+  "regions": [
+    "sin1"
+  ],
+  "redirects": [
+    {
+      "source": "/wordpress",
+      "destination": "/sites",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/summary",
+      "destination": "/summary.html"
+    },
+    {
+      "source": "/offline",
+      "destination": "/offline.html"
+    },
+    {
+      "source": "/report",
+      "destination": "/report.html"
+    },
+    {
+      "source": "/sites",
+      "destination": "/sites.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/setup",
+      "destination": "/setup.html"
+    },
+    {
+      "source": "/api/sites/check",
+      "destination": "/api/sites-check"
+    },
+    {
+      "source": "/api/wp/check",
+      "destination": "/api/wp-check"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/icons/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    }
+  ]
+}

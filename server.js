@@ -15,11 +15,34 @@ const PORT = parseInt(process.env.PORT || '8080', 10);
 const PUBLIC = path.join(__dirname, 'public');
 const PAGES = {
   '/': 'index.html',
+  '/summary': 'summary.html',
   '/report': 'report.html',
   '/sites': 'sites.html',
   '/login': 'login.html',
   '/setup': 'setup.html',
+  '/offline': 'offline.html',
   '/qr.js': 'qr.js',
+  '/pwa.js': 'pwa.js',
+  '/sw.js': 'sw.js',
+  '/manifest.webmanifest': 'manifest.webmanifest',
+  '/icons/icon-192.png': 'icons/icon-192.png',
+  '/icons/icon-512.png': 'icons/icon-512.png',
+  '/icons/icon-maskable-512.png': 'icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png': 'icons/apple-touch-icon.png',
+};
+// Aset PWA publik: manifest/ikon diambil Chrome tanpa cookie dan service
+// worker harus bisa terdaftar sebelum login, jadi bebas gerbang auth.
+// Isinya statis tanpa data; /summary tetap di belakang TOTP.
+const PUBLIC_ASSETS = new Set([
+  '/offline', '/qr.js', '/pwa.js', '/sw.js', '/manifest.webmanifest',
+  '/icons/icon-192.png', '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png',
+]);
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
 };
 const API = {
   '/api/board': handlers.handleBoard,
@@ -83,7 +106,8 @@ const server = http.createServer(async (req, res) => {
 
     // Gerbang halaman (API sudah menjaga dirinya sendiri di handlers).
     const state = await auth.authStateAsync(req);
-    const isAuthPage = pathname === '/login' || pathname === '/setup' || pathname === '/qr.js';
+    const isAuthPage = pathname === '/login' || pathname === '/setup' ||
+      PUBLIC_ASSETS.has(pathname);
     if (!isAuthPage) {
       if (state.mode === 'setup') {
         res.writeHead(307, { Location: '/setup' });
@@ -100,9 +124,10 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    const type = file.endsWith('.js')
-      ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8';
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+    const type = TYPES[path.extname(file)] || 'application/octet-stream';
+    const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache' };
+    if (pathname === '/sw.js') headers['Service-Worker-Allowed'] = '/';
+    res.writeHead(200, headers);
     return res.end(fs.readFileSync(path.join(PUBLIC, file)));
   } catch (e) {
     res.writeHead(502, { 'Content-Type': 'application/json' });

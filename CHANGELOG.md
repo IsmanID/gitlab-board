@@ -4,6 +4,41 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.5 — 2026-12-31
+
+PWA installable: board bisa dipasang ke home screen Android sebagai
+aplikasi standalone yang membuka ringkasan status sekali lirik.
+
+- **Halaman `/summary`** (mobile-first, jadi `start_url` PWA):
+  banner status keseluruhan, Sites up/total + nama situs yang down
+  (+ HTTP code) + SSL kritis <7 hari, pipeline
+  sukses/gagal/running + project gagal terakhir, waktu diperbarui,
+  tombol Refresh, auto-refresh 60 detik, navigasi Board/Report/Sites.
+  Data dari API existing (`/api/sites`, `/api/board`) dengan sesi
+  TOTP yang sama — tanpa sesi redirect `/login`, API tetap 401.
+  Nav utama board kini Summary/Board/Report/Sites.
+- **Manifest + ikon**: `manifest.webmanifest` (name/short_name
+  GitLab Board, `display: standalone`, theme `#14181f`, background
+  `#f5f6f8`, shortcut Board/Report/Sites) dan ikon 192/512/maskable
+  + apple-touch-icon dari logo "G" existing. Link manifest,
+  theme-color, dan apple touch icon di semua halaman.
+- **Bar install fixed di top bar** (Board/Report/Sites/Summary):
+  ajakan install yang jelas terlihat, tombol **Install app**
+  memicu prompt native (`beforeinstallprompt`) bila tersedia;
+  bila tidak, petunjuk manual Chrome Android (⋮ → Install app /
+  Add to Home screen). Bisa ditutup dan diingat (localStorage),
+  tidak muncul bila sudah standalone/terinstall, navbar digeser
+  (bukan tertutup/overlap) di 320–430px, tap target ≥44px.
+- **Service worker aman**: cache hanya aset statis publik (ikon,
+  manifest, `pwa.js`, `qr.js`, halaman `/offline`); respons
+  `/api/*`, login/setup, dan HTML terautentikasi tidak pernah
+  di-cache. Navigasi network-first, offline jatuh ke halaman
+  offline yang jujur. Nama cache mengikuti `APP_VERSION`, cache
+  lama dibersihkan saat activate. Aset PWA publik dikecualikan
+  dari gerbang auth di middleware/server (manifest/ikon diambil
+  Chrome tanpa cookie; isinya statis tanpa data) — auth TOTP
+  halaman dan API tidak berubah.
+
 ## v0.9.0-alpha.4 — 2026-12-31
 
 Project yang pipeline-nya hanya jalan di branch non-utama tidak lagi

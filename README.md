@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.4-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.5-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -19,6 +19,10 @@ Papan monitoring GitLab self-hosted + monitoring situs, satu layar:
   [Pantawlink](https://github.com/IsmanID/pantawlink) buat situs
   WordPress: update core/plugin/theme, PHP (+peringatan EOL), backup,
   cron (lihat bagian Sites di bawah)
+- **PWA installable** + halaman ringkasan `/summary` mobile-first:
+  Sites up/total + yang down + SSL kritis (<7 hari), pipeline
+  sukses/gagal/running + project gagal terakhir, sekali lirik dari
+  home screen Android (lihat bagian PWA di bawah)
 - Login TOTP (kode 6 digit aplikasi authenticator) dengan setup awal
   scan QR — board ini menampilkan data project kantor, jadi selalu
   terkunci kecuali mode demo lokal
@@ -50,6 +54,45 @@ situs dengan badge agent Pantawlink, dan situs nonaktif yang redup:
 ![Sites desktop](docs/screenshots/sites-desktop.png)
 
 ![Sites mobile](docs/screenshots/sites-mobile.png)
+
+**Summary (PWA)** — ringkasan sekali lirik, halaman awal aplikasi
+terinstall, dengan bar install fixed di atas:
+
+![Summary mobile](docs/screenshots/summary-mobile.png)
+
+## PWA / install di Android
+
+Board bisa diinstall ke home screen sebagai aplikasi (standalone,
+tanpa chrome browser) yang membuka halaman ringkasan `/summary`:
+Sites up/total + nama situs yang down + SSL kritis (<7 hari),
+pipeline sukses/gagal/running + project gagal terakhir, waktu
+diperbarui, tombol Refresh, dan navigasi ke Board/Report/Sites.
+Sesi login TOTP yang sama tetap berlaku — tanpa sesi, `/summary`
+mengarahkan ke `/login` seperti halaman lain.
+
+Cara install (Chrome Android):
+
+1. Buka board di Chrome Android, login seperti biasa.
+2. Di bar hitam **"Install GitLab Board"** yang fixed di atas
+   halaman Board/Report/Sites/Summary, tap **Install app** bila
+   tombolnya tampil, lalu konfirmasi **Install**.
+3. Bila tombolnya tidak tampil (prompt native belum siap): menu
+   **⋮** Chrome → **Install app** / **Add to Home screen** →
+   **Install** / **Add**.
+4. Ikon **GitLab Board** muncul di home screen; membukanya langsung
+   masuk ke `/summary`. Long-press ikon untuk shortcut
+   Board/Report/Sites.
+
+Bar install bisa ditutup (✕) dan tidak muncul lagi setelah ditutup
+atau setelah aplikasi terinstall (mode standalone).
+
+Keamanan service worker: hanya aset statis publik yang di-cache
+(ikon, manifest, `pwa.js`, `qr.js`, halaman offline). Respons
+`/api/*`, halaman login/setup, dan HTML halaman terautentikasi
+**tidak pernah** masuk cache; navigasi selalu network-first dan
+saat offline menampilkan halaman offline yang jujur, bukan data
+basi seolah-olah live. Nama cache mengikuti versi aplikasi dan
+cache lama dibersihkan saat update.
 
 ## Autentikasi TOTP
 

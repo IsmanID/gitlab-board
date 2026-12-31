@@ -8,7 +8,7 @@
 // kunci = SHA-256(BOARD_SECRET || "gb-session:" + secret).
 
 export const config = {
-  matcher: ['/((?!login|setup|qr\\.js|favicon\\.ico|api/login|api/logout|api/setup).*)'],
+  matcher: ['/((?!login|setup|qr\\.js|favicon\\.ico|api/login|api/logout|api/setup|manifest\\.webmanifest|sw\\.js|pwa\\.js|offline|icons/).*)'],
 };
 
 function normalize(s) {

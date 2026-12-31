@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ringkasan — GitLab Board</title>
+<meta name="theme-color" content="#14181f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GitLab Board">
+<style>
+  :root{
+    --bg:#f5f6f8;--surface:#fff;--ink:#14181f;--muted:#5b6572;--faint:#8b95a3;
+    --border:#e3e7ec;--border-strong:#ccd3dc;
+    --accent:#3346d3;--accent-ink:#27379f;--accent-soft:#e9ecfc;
+    --ok:#147a3d;--ok-soft:#e5f4ea;--fail:#d92d20;--fail-soft:#fdecea;
+    --run:#2f5fe8;--run-soft:#e8eefd;--pend:#b54708;--pend-soft:#fdf1e0;
+    --r:12px;
+    --shadow-sm:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.04);
+    --shadow-md:0 4px 10px rgba(16,24,40,.07),0 2px 4px rgba(16,24,40,.05);
+    --ease-out:cubic-bezier(.2,0,0,1);
+  }
+  *{box-sizing:border-box}
+  html{overflow-x:clip}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    letter-spacing:-.005em;font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  button{font:inherit;cursor:pointer;color:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  header.top{position:sticky;top:0;z-index:30;background:var(--surface);
+    border-bottom:1px solid var(--border)}
+  .bar{max-width:880px;margin:0 auto;padding:0 16px;min-height:60px;
+    display:flex;align-items:center;gap:10px}
+  .logo{width:32px;height:32px;border-radius:9px;background:var(--ink);color:#fff;flex:none;
+    display:grid;place-items:center;font-weight:700;font-size:16px;
+    box-shadow:inset 0 -3px 0 var(--accent)}
+  .brand{min-width:0}
+  h1{font-size:16px;margin:0;letter-spacing:-.02em;font-weight:700;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .ver{color:var(--faint);font-size:12px;white-space:nowrap}
+  .refresh{margin-left:auto;flex:none;min-height:44px;padding:0 16px;border:0;
+    border-radius:9px;background:var(--accent);color:#fff;font-size:14px;font-weight:600;
+    display:inline-flex;align-items:center;gap:7px;
+    transition:background .15s,transform .12s var(--ease-out)}
+  .refresh:hover{background:var(--accent-ink)}
+  .refresh:active{transform:scale(.97)}
+  .refresh[disabled]{opacity:.55;cursor:default;transform:none}
+  .refresh .spin{display:inline-block}
+  .refresh.busy .spin{animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .wrap{max-width:880px;margin:0 auto;padding:18px 16px 28px}
+  .updated{color:var(--muted);font-size:13px;margin:0 0 14px}
+  .overall{display:flex;align-items:center;gap:12px;border-radius:var(--r);
+    padding:14px 16px;font-size:15px;font-weight:600;box-shadow:var(--shadow-sm);
+    border:1px solid var(--border);background:var(--surface);
+    animation:rise .4s var(--ease-out) both}
+  .overall .dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--faint)}
+  .overall.ok{background:var(--ok-soft);border-color:#bfe3cc;color:#0d5c2c}
+  .overall.ok .dot{background:var(--ok)}
+  .overall.bad{background:var(--fail-soft);border-color:#f5c6c1;color:#8f1d14}
+  .overall.bad .dot{background:var(--fail)}
+  .overall.warn{background:var(--pend-soft);border-color:#f2d9ae;color:#7a4a06}
+  .overall.warn .dot{background:var(--pend)}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+  @media (min-width:700px){.grid{grid-template-columns:1fr 1fr}}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    box-shadow:var(--shadow-sm);padding:16px;min-width:0;
+    animation:rise .45s var(--ease-out) both}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}}
+  .card h2{font-size:13px;margin:0;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--muted);font-weight:700}
+  .big{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:8px 0 0}
+  .big small{font-size:19px;color:var(--faint);font-weight:600}
+  .big.bad{color:var(--fail)}
+  .sub{color:var(--muted);font-size:13.5px;margin:4px 0 0}
+  .nums{display:flex;gap:10px;margin-top:12px}
+  .num{flex:1;min-width:0;border:1px solid var(--border);border-radius:10px;
+    padding:10px 8px;text-align:center;background:var(--bg)}
+  .num b{display:block;font-size:24px;letter-spacing:-.02em;line-height:1.1}
+  .num span{font-size:12px;color:var(--muted);font-weight:600;
+    text-transform:uppercase;letter-spacing:.04em}
+  .num.ok b{color:var(--ok)} .num.fail b{color:var(--fail)} .num.run b{color:var(--run)}
+  .list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+  .list li{display:flex;align-items:baseline;gap:8px;font-size:14px;min-width:0}
+  .list .tag{flex:none;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.down{background:var(--fail-soft);color:var(--fail)}
+  .tag.ssl{background:var(--pend-soft);color:var(--pend)}
+  .list .name{flex:1 1 42%;min-width:0;overflow-wrap:anywhere;font-weight:600}
+  .list .meta{flex:1 1 42%;min-width:0;text-align:right;color:var(--faint);font-size:12.5px;overflow-wrap:anywhere}
+  .fine{color:var(--ok);font-size:14px;font-weight:600;margin:12px 0 0}
+  .err{color:var(--fail);font-size:14px;margin:12px 0 0;overflow-wrap:anywhere}
+  .card-link{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;
+    font-size:14px;font-weight:600}
+  .skel{color:var(--faint);font-size:14px;margin:12px 0 0}
+
+  nav.pages{display:flex;gap:8px;margin-top:16px}
+  nav.pages a{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    box-shadow:var(--shadow-sm);color:var(--ink);font-weight:600;font-size:15px;
+    transition:border-color .15s,transform .12s var(--ease-out)}
+  nav.pages a:hover{text-decoration:none;border-color:var(--border-strong)}
+  nav.pages a:active{transform:scale(.98)}
+  .foot{color:var(--faint);font-size:12.5px;text-align:center;margin:18px 0 0}
+  @media (max-width:360px){
+    .bar{padding:0 12px}.wrap{padding:14px 12px 24px}
+    .big{font-size:33px}.refresh{padding:0 12px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;
+      animation-iteration-count:1!important;transition-duration:.01ms!important}
+    .refresh.busy .spin{animation:none}
+  }
+</style></head><body>
+<header class="top">
+  <div class="bar">
+    <span class="logo" aria-hidden="true">G</span>
+    <div class="brand"><h1>Ringkasan</h1><span class="ver" id="ver">GitLab Board</span></div>
+    <button class="refresh" id="refreshBtn" type="button">
+      <span class="spin" aria-hidden="true">↻</span> Refresh</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="updated" id="updated">Memuat status…</p>
+  <div class="overall" id="overall" role="status">
+    <span class="dot" aria-hidden="true"></span><span id="overallText">Memuat…</span>
+  </div>
+
+  <div class="grid">
+    <section class="card" aria-label="Ringkasan Sites">
+      <h2>Sites</h2>
+      <div id="sitesBody"><p class="skel">Memuat status situs…</p></div>
+      <a class="card-link" href="/sites">Buka Sites →</a>
+    </section>
+
+    <section class="card" aria-label="Ringkasan pipeline">
+      <h2>Pipeline terakhir</h2>
+      <div id="pipeBody"><p class="skel">Memuat status pipeline…</p></div>
+      <a class="card-link" href="/">Buka Board →</a>
+    </section>
+  </div>
+
+  <nav class="pages" aria-label="Halaman">
+    <a href="/">Board</a>
+    <a href="/report">Report</a>
+    <a href="/sites">Sites</a>
+  </nav>
+  <p class="foot">Data diambil langsung dari server tiap refresh —
+    tidak disimpan di perangkat ini.</p>
+</main>
+
+<script>
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function clock(iso) {
+  var d = new Date(iso);
+  if (isNaN(d)) return '';
+  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+function ago(iso) {
+  var t = new Date(iso).getTime();
+  if (!t) return '';
+  var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (m < 1) return 'baru saja';
+  if (m < 60) return m + ' menit lalu';
+  var h = Math.round(m / 60);
+  if (h < 24) return h + ' jam lalu';
+  return Math.round(h / 24) + ' hari lalu';
+}
+async function fetchJSON(path) {
+  var res = await fetch(path, { headers: { Accept: 'application/json' } });
+  if (res.status === 401) { location.href = '/login'; throw new Error('unauthorized'); }
+  var data = await res.json().catch(function () { return null; });
+  if (!res.ok) throw new Error((data && data.message) || ('HTTP ' + res.status));
+  return data;
+}
+
+var state = { sites: null, board: null, sitesErr: null, boardErr: null, at: null };
+
+function renderSites() {
+  var el = $('sitesBody');
+  if (state.sitesErr) {
+    el.innerHTML = '<p class="err">Gagal ambil status Sites: ' +
+      esc(state.sitesErr) + '</p>';
+    return;
+  }
+  if (!state.sites) return;
+  var sum = state.sites.summary || {};
+  var sites = (state.sites.sites || []).filter(function (s) { return !s.disabled; });
+  var down = sites.filter(function (s) { return s.last && !s.last.up; });
+  var ssl = sites.filter(function (s) {
+    return s.last && s.last.ssl_days_left !== null &&
+      s.last.ssl_days_left !== undefined && s.last.ssl_days_left < 7;
+  }).sort(function (a, b) { return a.last.ssl_days_left - b.last.ssl_days_left; });
+  var html = '<p class="big' + (down.length ? ' bad' : '') + '">' +
+    (sum.up || 0) + '<small>/' + (sum.total || 0) + ' up</small></p>';
+  if (sum.unchecked) {
+    html += '<p class="sub">' + sum.unchecked + ' situs belum pernah dicek.</p>';
+  }
+  if (!down.length && !ssl.length) {
+    html += '<p class="fine">Semua situs up, tidak ada SSL kritis (&lt;7 hari).</p>';
+  }
+  if (down.length || ssl.length) {
+    html += '<ul class="list">';
+    down.forEach(function (s) {
+      html += '<li><span class="tag down">DOWN</span>' +
+        '<span class="name">' + esc(s.name) + '</span>' +
+        '<span class="meta">' + esc(String(s.url || '').replace(/^https?:\/\//, '')) +
+        (s.last.http_status ? ' · HTTP ' + s.last.http_status : '') + '</span></li>';
+    });
+    ssl.forEach(function (s) {
+      html += '<li><span class="tag ssl">SSL</span>' +
+        '<span class="name">' + esc(s.name) + '</span>' +
+        '<span class="meta">sisa ' + s.last.ssl_days_left + ' hari</span></li>';
+    });
+    html += '</ul>';
+  }
+  el.innerHTML = html;
+}
+
+function renderPipe() {
+  var el = $('pipeBody');
+  if (state.boardErr) {
+    el.innerHTML = '<p class="err">Gagal ambil status pipeline: ' +
+      esc(state.boardErr) + '</p>';
+    return;
+  }
+  if (!state.board) return;
+  var projects = state.board.projects || [];
+  var ok = 0, fail = 0, run = 0, lastFail = null;
+  projects.forEach(function (p) {
+    var st = p.pipeline && p.pipeline.status;
+    if (st === 'success') ok++;
+    else if (st === 'failed') {
+      fail++;
+      if (!lastFail || new Date(p.pipeline.created_at) >
+          new Date(lastFail.pipeline.created_at)) lastFail = p;
+    } else if (st === 'running' || st === 'pending' || st === 'created') run++;
+  });
+  var html = '<div class="nums">' +
+    '<div class="num ok"><b>' + ok + '</b><span>Sukses</span></div>' +
+    '<div class="num fail"><b>' + fail + '</b><span>Gagal</span></div>' +
+    '<div class="num run"><b>' + run + '</b><span>Running</span></div></div>' +
+    '<p class="sub">Pipeline terakhir dari ' + projects.length + ' project.</p>';
+  if (lastFail) {
+    html += '<ul class="list"><li><span class="tag down">GAGAL</span>' +
+      '<span class="name">' + esc(lastFail.name) + '</span>' +
+      '<span class="meta">' + esc(lastFail.path || '') + ' · ' +
+      esc(ago(lastFail.pipeline.created_at)) + '</span></li></ul>';
+  } else {
+    html += '<p class="fine">Tidak ada pipeline terakhir yang gagal.</p>';
+  }
+  el.innerHTML = html;
+}
+
+function renderOverall() {
+  var box = $('overall'), txt = $('overallText');
+  if (state.sitesErr && state.boardErr) {
+    box.className = 'overall bad';
+    txt.textContent = 'Gagal ambil status' +
+      (navigator.onLine ? '' : ' — kamu sedang offline') + '.';
+    return;
+  }
+  if (!state.sites && !state.board) return;
+  var down = 0, ssl = 0, fail = 0;
+  if (state.sites) {
+    (state.sites.sites || []).forEach(function (s) {
+      if (s.disabled || !s.last) return;
+      if (!s.last.up) down++;
+      if (s.last.ssl_days_left !== null && s.last.ssl_days_left !== undefined &&
+          s.last.ssl_days_left < 7) ssl++;
+    });
+  }
+  if (state.board) {
+    (state.board.projects || []).forEach(function (p) {
+      if (p.pipeline && p.pipeline.status === 'failed') fail++;
+    });
+  }
+  var problems = [];
+  if (down) problems.push(down + ' situs down');
+  if (fail) problems.push(fail + ' pipeline gagal');
+  if (ssl) problems.push(ssl + ' SSL <7 hari');
+  if (down || fail) {
+    box.className = 'overall bad';
+    txt.textContent = 'Ada masalah: ' + problems.join(' · ') + '.';
+  } else if (ssl || state.sitesErr || state.boardErr) {
+    box.className = 'overall warn';
+    txt.textContent = problems.length
+      ? 'Perlu perhatian: ' + problems.join(' · ') + '.'
+      : 'Sebagian status gagal diambil, sisanya aman.';
+  } else {
+    box.className = 'overall ok';
+    txt.textContent = 'Semua aman — situs up, pipeline tidak ada yang gagal.';
+  }
+}
+
+var busy = false;
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  var btn = $('refreshBtn');
+  btn.disabled = true;
+  btn.classList.add('busy');
+  var results = await Promise.allSettled([
+    fetchJSON('/api/sites'), fetchJSON('/api/board'),
+  ]);
+  if (results[0].status === 'fulfilled') {
+    state.sites = results[0].value; state.sitesErr = null;
+  } else if (results[0].reason.message !== 'unauthorized') {
+    state.sitesErr = results[0].reason.message;
+  }
+  if (results[1].status === 'fulfilled') {
+    state.board = results[1].value; state.boardErr = null;
+  } else if (results[1].reason.message !== 'unauthorized') {
+    state.boardErr = results[1].reason.message;
+  }
+  state.at = new Date();
+  var version = (state.board && state.board.version) ||
+    (state.sites && state.sites.version);
+  if (version) $('ver').textContent = 'GitLab Board v' + version;
+  $('updated').textContent = 'Diperbarui pukul ' + clock(state.at.toISOString()) +
+    (navigator.onLine ? '' : ' · offline');
+  renderSites();
+  renderPipe();
+  renderOverall();
+  btn.disabled = false;
+  btn.classList.remove('busy');
+  busy = false;
+}
+
+$('refreshBtn').addEventListener('click', refresh);
+addEventListener('online', refresh);
+addEventListener('offline', function () {
+  $('updated').textContent = 'Kamu sedang offline' +
+    (state.at ? ' — data terakhir pukul ' + clock(state.at.toISOString()) + '.' : '.');
+});
+refresh();
+setInterval(function () { if (!document.hidden) refresh(); }, 60000);
+</script>
+<script src="/pwa.js" defer></script>
+</body></html>
