@@ -53,6 +53,10 @@ Push notification PWA + perbaikan halaman Summary kosong dari navbar.
   membuka/fokus halaman terkait (`/sites`, `/`, `/summary`; URL
   hanya path lokal). Aturan cache alpha.5 tetap: API dan HTML
   terautentikasi tidak pernah di-cache.
+- Alias lama `/api/wp` + `/api/wp/check` kini rewrite ke function
+  Sites yang sama (bukan function sendiri) — Vercel Hobby maks 12
+  functions/deployment termasuk middleware, dan alpha.6 menambah
+  dua function baru. Alias tetap jalan seperti sebelumnya.
 - **Harness `npm test`** (`node --test`, tanpa dependency): vektor
   enkripsi RFC 8291 §5 persis, roundtrip dekripsi independen,
   verifikasi JWT VAPID, stub push service 201/404/410, diff

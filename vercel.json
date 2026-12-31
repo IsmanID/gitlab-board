@@ -44,12 +44,16 @@
       "destination": "/api/sites-check"
     },
     {
-      "source": "/api/wp/check",
-      "destination": "/api/wp-check"
-    },
-    {
       "source": "/api/cron/check",
       "destination": "/api/cron-check"
+    },
+    {
+      "source": "/api/wp/check",
+      "destination": "/api/sites-check"
+    },
+    {
+      "source": "/api/wp",
+      "destination": "/api/sites"
     }
   ],
   "headers": [
