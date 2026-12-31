@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.6-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.7-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -25,7 +25,8 @@ Papan monitoring GitLab self-hosted + monitoring situs, satu layar:
   home screen Android (lihat bagian PWA di bawah)
 - **Push notification** ke HP (Web Push standar VAPID, tanpa
   dependency): situs terkonfirmasi down/pulih, pipeline gagal baru,
-  SSL <7 hari — anti-spam flap, pemicu berkala cron-job.org
+  SSL <7 hari — anti-spam flap, tombol aksi kontekstual per
+  kejadian, pemicu berkala cron-job.org
   (lihat bagian Push notification di bawah)
 - Login TOTP (kode 6 digit aplikasi authenticator) dengan setup awal
   scan QR — board ini menampilkan data project kantor, jadi selalu
@@ -115,8 +116,10 @@ bisa membaca isinya.
    masuk halaman **Summary**.
 2. Di kartu **Notifikasi push**, tap **Aktifkan notifikasi**, lalu
    **Allow/Izinkan** pada prompt browser.
-3. Tap **Tes notifikasi** — notifikasi tes harus muncul di HP.
-   Tombol **Matikan notifikasi** melepas perangkat ini kapan pun.
+3. Tap **Tes notifikasi** — notifikasi tes harus muncul di HP,
+   lengkap dengan dua tombol contoh (**Summary** dan
+   **Lihat Sites**). Tombol **Matikan notifikasi** melepas
+   perangkat ini kapan pun.
 4. Bila statusnya "izin diblokir": aktifkan izin notifikasi lewat
    pengaturan situs/aplikasi di HP, lalu muat ulang Summary.
 
@@ -137,6 +140,19 @@ Sites):
   Banyak event sejenis dalam satu run (≥4) digabung jadi satu
   notifikasi ringkasan. Subscription kedaluwarsa (push service
   balas 404/410) dihapus otomatis.
+
+**Tombol aksi kontekstual:** tiap notifikasi membawa maks 2 tombol
+sesuai kejadiannya — situs down/pulih/SSL: **Lihat Sites** +
+**Summary**; pipeline gagal: **Lihat Pipeline** (board) +
+**Summary**; ringkasan agregat: **Summary** + halaman konteksnya
+(Sites, atau board untuk pipeline); notifikasi tes: **Summary** +
+**Lihat Sites** sebagai contoh. Klik tombol membuka/fokus halaman
+itu; klik badan notifikasi tetap membuka halaman terkait seperti
+sebelumnya. Di lockscreen Android tombol kadang baru muncul
+setelah notifikasi di-expand (tarik ke bawah / tap panah), dan
+browser tanpa dukungan tombol aksi tetap menampilkan notifikasi
+biasa. URL tombol hanya path internal board — service worker
+memvalidasi payload dan membuang tombol yang rusak/eksternal.
 
 **Pemeriksa berkala:** `GET|POST /api/cron/check` mem-probe situs
 aktif (homepage saja, budget ketat, SSRF guard yang sama; hasil

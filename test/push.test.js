@@ -1,9 +1,13 @@
 // Harness push notification: vektor RFC 8291, JWT VAPID, stub push
-// service, diff transisi anti-spam, gerbang secret cron.
+// service, diff transisi anti-spam, tombol aksi kontekstual
+// (payload + service worker), gerbang secret cron.
 // Jalan: npm test (node --test, tanpa dependency).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
 
 const push = require('../lib/push');
 const monitor = require('../lib/monitor');
@@ -308,3 +312,239 @@ test('cron tanpa secret / secret salah = 401, env kosong fail-closed', async () 
   assert.equal(out.status, 401);
   delete process.env.CRON_SECRET;
 });
+
+// ---------- tombol aksi kontekstual: payload ----------
+const SITES_BTN = { action: 'sites', title: 'Lihat Sites', url: '/sites' };
+const BOARD_BTN = { action: 'board', title: 'Lihat Pipeline', url: '/' };
+const SUMMARY_BTN = { action: 'summary', title: 'Summary', url: '/summary' };
+const ev = (type, ref) => ({
+  type, ref, name: ref, detail: 'detail',
+  url: type === 'pipeline_failed' ? '/' : '/sites',
+});
+
+test('payload tiap kejadian membawa actions kontekstual maks 2', () => {
+  const single = type => monitor.toNotifications([ev(type, 'x')])[0];
+  assert.deepEqual(single('site_down').actions, [SITES_BTN, SUMMARY_BTN]);
+  assert.deepEqual(single('site_recovered').actions,
+    [SITES_BTN, SUMMARY_BTN]);
+  assert.deepEqual(single('ssl_expiring').actions, [SITES_BTN, SUMMARY_BTN]);
+  assert.deepEqual(single('pipeline_failed').actions,
+    [BOARD_BTN, SUMMARY_BTN]);
+
+  // Agregat (>=4 sejenis): Summary duluan + halaman konteksnya.
+  const many = type => monitor.toNotifications(
+    ['a', 'b', 'c', 'd'].map(ref => ev(type, ref)))[0];
+  assert.deepEqual(many('site_down').actions, [SUMMARY_BTN, SITES_BTN]);
+  assert.deepEqual(many('ssl_expiring').actions, [SUMMARY_BTN, SITES_BTN]);
+  assert.deepEqual(many('pipeline_failed').actions,
+    [SUMMARY_BTN, BOARD_BTN]);
+
+  // Tes: dua tombol contoh yang jujur.
+  const t = monitor.testNotification();
+  assert.deepEqual(t.actions, [SUMMARY_BTN, SITES_BTN]);
+  assert.match(t.body, /contoh tombol kontekstual/);
+  assert.equal(t.url, '/summary');
+
+  // Semua url tombol path internal board, judul singkat.
+  for (const n of [single('site_down'), many('pipeline_failed'), t]) {
+    assert.ok(n.actions.length <= 2);
+    for (const a of n.actions) {
+      assert.ok(['/', '/sites', '/summary'].includes(a.url));
+      assert.ok(a.title.length <= 20);
+    }
+  }
+});
+
+// ---------- tombol aksi kontekstual: service worker ----------
+// sw.js di-load di vm dengan self/clients/registration palsu,
+// event push + notificationclick disimulasikan persis bentuknya.
+function loadSw({ maxActions = 2, showImpl = null, clients = [] } = {}) {
+  // maxActions null = Notification tidak ada sama sekali di scope SW.
+  const listeners = {};
+  const shown = [];
+  const opened = [];
+  const navigated = [];
+  const focused = [];
+  const self = {
+    location: { origin: 'https://board.example' },
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    skipWaiting: () => {},
+    registration: {
+      showNotification: showImpl || (async (title, options) => {
+        // Snapshot JSON: meniru structured-clone data notifikasi
+        // sekaligus menormalkan prototype lintas realm vm.
+        shown.push({ title, options: JSON.parse(JSON.stringify(options)) });
+      }),
+      pushManager: { subscribe: async () => { throw new Error('x'); } },
+    },
+    clients: {
+      claim: async () => {},
+      matchAll: async () => clients.map(url => ({
+        url,
+        navigate: async target => { navigated.push(target); },
+        focus: async () => { focused.push(url); },
+      })),
+      openWindow: async target => { opened.push(target); },
+    },
+  };
+  const sandbox = {
+    self, console, URL, Set, Object, Array, Number, String, Promise,
+    caches: { open: async () => ({ addAll: async () => {}, put: async () => {} }),
+      keys: async () => [], delete: async () => true,
+      match: async () => undefined },
+    fetch: async () => { throw new Error('offline'); },
+  };
+  if (maxActions !== null) {
+    sandbox.Notification = { maxActions };
+  }
+  vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8'),
+    sandbox, { filename: 'sw.js' });
+
+  async function dispatchPush(payload) {
+    let waited;
+    listeners.push({
+      data: payload === null ? null : {
+        json: () => payload, text: () => JSON.stringify(payload),
+      },
+      waitUntil: p => { waited = p; },
+    });
+    await waited;
+    return shown[shown.length - 1];
+  }
+  async function dispatchClick(notification, action = '') {
+    let waited;
+    let closed = false;
+    listeners.notificationclick({
+      action,
+      notification: { ...notification, close: () => { closed = true; } },
+      waitUntil: p => { waited = p; },
+    });
+    await waited;
+    assert.equal(closed, true);
+  }
+  return { dispatchPush, dispatchClick, shown, opened, navigated, focused };
+}
+
+test('SW: push menampilkan tombol, klik tombol membuka URL aksi', async () => {
+  const sw = loadSw();
+  const n = await sw.dispatchPush({
+    title: 'Situs down', body: 'a down', url: '/sites', tag: 'gb-site_down-a',
+    actions: [SITES_BTN, SUMMARY_BTN],
+  });
+  assert.equal(n.title, 'Situs down');
+  // showNotification hanya menerima {action, title} (tanpa url).
+  assert.deepEqual(n.options.actions, [
+    { action: 'sites', title: 'Lihat Sites' },
+    { action: 'summary', title: 'Summary' },
+  ]);
+  assert.deepEqual(n.options.data, {
+    url: '/sites', actions: { sites: '/sites', summary: '/summary' },
+  });
+
+  // Klik tombol Summary -> /summary (bukan url badan /sites).
+  await sw.dispatchClick(n.options, 'summary');
+  assert.deepEqual(sw.opened, ['/summary']);
+  // Klik tombol Sites -> /sites.
+  await sw.dispatchClick(n.options, 'sites');
+  assert.deepEqual(sw.opened, ['/summary', '/sites']);
+  // Klik badan -> perilaku lama (url badan).
+  await sw.dispatchClick(n.options, '');
+  assert.deepEqual(sw.opened, ['/summary', '/sites', '/sites']);
+  // Aksi tak dikenal -> jatuh ke url badan, bukan error/eksternal.
+  await sw.dispatchClick(n.options, 'tidak-ada');
+  assert.equal(sw.opened[3], '/sites');
+});
+
+test('SW: klik tombol fokus + navigate tab board yang sudah terbuka',
+  async () => {
+    const sw = loadSw({ clients: ['https://board.example/sites'] });
+    const n = await sw.dispatchPush({
+      title: 'Pipeline gagal', body: 'x', url: '/', tag: 't',
+      actions: [BOARD_BTN, SUMMARY_BTN],
+    });
+    await sw.dispatchClick(n.options, 'summary');
+    assert.deepEqual(sw.navigated, ['/summary']);
+    assert.deepEqual(sw.focused, ['https://board.example/sites']);
+    assert.deepEqual(sw.opened, []);
+  });
+
+test('SW: actions rusak/eksternal diabaikan aman', async () => {
+  const sw = loadSw();
+  const n = await sw.dispatchPush({
+    title: 'Tes', body: 'x', url: 'https://evil.example/phish', tag: 't',
+    actions: [
+      { action: 'evil', title: 'Klik', url: 'https://evil.example' },
+      { action: 'evil2', title: 'Klik', url: '//evil.example' },
+      { action: 'evil3', title: 'Klik', url: '/\\evil.example' },
+      { action: 'sites', title: 'Lihat Sites', url: '/sites' },
+      { action: 'sites', title: 'Duplikat', url: '/summary' },
+      { action: 'tanpa-judul', title: '', url: '/summary' },
+      'bukan-objek', null, 42,
+      { action: 'summary', title: 'Summary', url: '/summary' },
+      { action: 'ketiga', title: 'Ketiga', url: '/report' },
+    ],
+  });
+  // Hanya yang valid + unik + maks 2 yang tampil; url badan eksternal
+  // jatuh ke /summary.
+  assert.deepEqual(n.options.actions, [
+    { action: 'sites', title: 'Lihat Sites' },
+    { action: 'summary', title: 'Summary' },
+  ]);
+  assert.equal(n.options.data.url, '/summary');
+  await sw.dispatchClick(n.options, 'evil');
+  assert.deepEqual(sw.opened, ['/summary']);
+
+  // actions bukan array / tidak ada: notifikasi biasa, tetap tampil.
+  for (const actions of [undefined, null, 'sites', { action: 'sites' }]) {
+    const plain = await sw.dispatchPush({
+      title: 'Biasa', body: 'x', url: '/sites', tag: 't', actions,
+    });
+    assert.equal(plain.options.actions, undefined);
+    assert.deepEqual(plain.options.data.actions, {});
+  }
+});
+
+test('SW: tanpa dukungan actions / maxActions kecil tetap tampil',
+  async () => {
+    // maxActions 0 dan Notification tidak ada: tanpa tombol.
+    for (const maxActions of [0, null]) {
+      const sw = loadSw({ maxActions });
+      const n = await sw.dispatchPush({
+        title: 'Situs down', body: 'x', url: '/sites', tag: 't',
+        actions: [SITES_BTN, SUMMARY_BTN],
+      });
+      assert.equal(n.options.actions, undefined);
+      assert.equal(n.title, 'Situs down');
+      await sw.dispatchClick(n.options, '');
+      assert.deepEqual(sw.opened, ['/sites']);
+    }
+    // maxActions 1: dipotong jadi tombol pertama saja.
+    const sw = loadSw({ maxActions: 1 });
+    const n = await sw.dispatchPush({
+      title: 'Situs down', body: 'x', url: '/sites', tag: 't',
+      actions: [SITES_BTN, SUMMARY_BTN],
+    });
+    assert.deepEqual(n.options.actions,
+      [{ action: 'sites', title: 'Lihat Sites' }]);
+    assert.deepEqual(n.options.data.actions, { sites: '/sites' });
+  });
+
+test('SW: showNotification menolak actions -> ulang tanpa tombol',
+  async () => {
+    const calls = [];
+    const sw = loadSw({
+      showImpl: async (title, options) => {
+        calls.push({ title, options: JSON.parse(JSON.stringify(options)) });
+        if (options.actions) throw new TypeError('actions tidak didukung');
+      },
+    });
+    await sw.dispatchPush({
+      title: 'Situs down', body: 'x', url: '/sites', tag: 't',
+      actions: [SITES_BTN, SUMMARY_BTN],
+    });
+    assert.equal(calls.length, 2);
+    assert.ok(calls[0].options.actions);
+    assert.equal(calls[1].options.actions, undefined);
+    assert.equal(calls[1].title, 'Situs down');
+  });

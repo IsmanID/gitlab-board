@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.6';
+const VERSION = '0.9.0-alpha.7';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
@@ -83,11 +83,47 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ---------- push notification ----------
-// Payload dari server: {title, body, url, tag}. URL hanya path lokal
-// (diawali "/") — payload aneh tidak bisa mengarahkan ke situs lain.
+// Payload dari server: {title, body, url, tag, actions?} dengan
+// actions maks 2 tombol kontekstual [{action, title, url}].
+// URL hanya path internal board — payload aneh/rusak tidak bisa
+// mengarahkan ke situs lain: url badan harus path lokal bersih,
+// url tombol harus salah satu halaman board yang dikenal.
 function safePath(url) {
   return typeof url === 'string' && url.startsWith('/') &&
-    !url.startsWith('//') ? url : '/summary';
+    !url.startsWith('//') && !url.includes('\\') &&
+    !/[\s\x00-\x1f\x7f]/.test(url) ? url : '/summary';
+}
+const ACTION_PATHS = ['/', '/sites', '/summary', '/report'];
+
+// Validasi actions dari payload -> [{action, title, url}] bersih,
+// maks 2, id unik. Bentuk rusak / url eksternal / id aneh dibuang
+// diam-diam; notifikasi tetap tampil tanpa tombol itu.
+function validActions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    if (out.length >= 2) break;
+    if (!item || typeof item !== 'object') continue;
+    const action = item.action;
+    const title = typeof item.title === 'string'
+      ? item.title.trim().slice(0, 32) : '';
+    if (typeof action !== 'string' ||
+        !/^[a-z0-9_-]{1,32}$/i.test(action) || seen.has(action)) continue;
+    if (!title || !ACTION_PATHS.includes(item.url)) continue;
+    seen.add(action);
+    out.push({ action, title, url: item.url });
+  }
+  return out;
+}
+
+// Batas tombol perangkat ini. Tanpa Notification.maxActions yang
+// valid (browser lama / tidak mendukung actions) -> 0, artinya
+// notifikasi biasa tanpa tombol, bukan error.
+function maxActions() {
+  const n = typeof Notification !== 'undefined'
+    ? Notification.maxActions : undefined;
+  return Number.isFinite(n) && n > 0 ? Math.min(2, Math.floor(n)) : 0;
 }
 
 self.addEventListener('push', (event) => {
@@ -95,20 +131,47 @@ self.addEventListener('push', (event) => {
   try { data = event.data ? event.data.json() : {}; } catch (_) {
     data = { body: event.data ? event.data.text() : '' };
   }
+  if (!data || typeof data !== 'object') data = {};
   const title = String(data.title || 'GitLab Board').slice(0, 120);
-  event.waitUntil(self.registration.showNotification(title, {
+  const actions = validActions(data.actions).slice(0, maxActions());
+  const options = {
     body: String(data.body || '').slice(0, 300),
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
     tag: String(data.tag || 'gb-push').slice(0, 80),
-    data: { url: safePath(data.url) },
-  }));
+    data: {
+      url: safePath(data.url),
+      // Peta id tombol -> path, divalidasi ulang saat klik.
+      actions: Object.fromEntries(actions.map(a => [a.action, a.url])),
+    },
+  };
+  if (actions.length) {
+    // showNotification hanya menerima {action, title}; url disimpan
+    // di data di atas, bukan di definisi tombolnya.
+    options.actions = actions.map(a => ({ action: a.action, title: a.title }));
+  }
+  event.waitUntil(
+    self.registration.showNotification(title, options)
+      .catch(() => {
+        // Browser menolak options.actions: tampilkan notifikasi
+        // biasa daripada tidak tampil sama sekali.
+        if (!options.actions) throw new Error('showNotification gagal');
+        delete options.actions;
+        return self.registration.showNotification(title, options);
+      })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = safePath(event.notification.data &&
-    event.notification.data.url);
+  const data = (event.notification && event.notification.data) || {};
+  // Klik tombol: buka URL aksi itu (divalidasi ulang). Klik badan
+  // (event.action kosong) / aksi tak dikenal: perilaku lama.
+  const actionUrl = event.action && data.actions &&
+    typeof data.actions === 'object'
+    ? data.actions[event.action] : undefined;
+  const target = ACTION_PATHS.includes(actionUrl)
+    ? actionUrl : safePath(data.url);
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       .then((clients) => {

@@ -4,6 +4,43 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.7 — 2026-12-31
+
+Tombol aksi kontekstual di push notification.
+
+- **Payload push membawa maks 2 tombol per kejadian**
+  (`actions: [{action, title, url}]` dari `lib/monitor.js`,
+  diteruskan handler cron + tes): situs down/pulih/SSL →
+  **Lihat Sites** (`/sites`) + **Summary** (`/summary`);
+  pipeline gagal → **Lihat Pipeline** (`/`) + **Summary**;
+  ringkasan agregat (≥4 sejenis) → **Summary** + halaman
+  konteksnya (Sites untuk situs/SSL, board untuk pipeline);
+  notifikasi tes → **Summary** + **Lihat Sites** sebagai tombol
+  contoh (isinya bilang begitu, sekalian buat verifikasi tombol
+  jalan dari tombol Tes notifikasi).
+- **Service worker** (`public/sw.js`, cache ikut versi):
+  `showNotification` dengan tombol dari payload setelah validasi
+  bentuk (id/judul wajar, unik, maks 2) dan URL hanya path
+  internal board (`/`, `/sites`, `/summary`, `/report`) — tombol
+  rusak/eksternal dibuang diam-diam. `notificationclick`
+  menangani `event.action`: klik tombol membuka/fokus URL aksi
+  itu (tab board yang terbuka di-navigate + fokus), klik badan
+  tetap perilaku lama, aksi tak dikenal jatuh ke URL badan.
+- **Kompatibilitas:** jumlah tombol dipotong sesuai
+  `Notification.maxActions` perangkat; tanpa dukungan actions
+  (maxActions 0/tidak ada) notifikasi tampil biasa tanpa tombol,
+  dan bila `showNotification` menolak options.actions, diulang
+  tanpa tombol daripada tidak tampil sama sekali. Di lockscreen
+  Android tombol kadang baru muncul setelah notifikasi
+  di-expand.
+- **Harness `npm test`** bertambah: actions payload tiap jenis
+  kejadian (tunggal, agregat, tes) dan service worker di-load
+  di `vm` — klik per tombol membuka URL benar, klik badan tetap
+  benar, payload actions rusak/eksternal/duplikat diabaikan
+  aman, maxActions 0/1/tidak ada, dan retry tanpa tombol.
+  Total 17 test lulus. Tidak ada function Vercel baru (tetap
+  dalam batas 12 Hobby).
+
 ## v0.9.0-alpha.6 — 2026-12-31
 
 Push notification PWA + perbaikan halaman Summary kosong dari navbar.
