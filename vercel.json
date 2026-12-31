@@ -46,6 +46,10 @@
     {
       "source": "/api/wp/check",
       "destination": "/api/wp-check"
+    },
+    {
+      "source": "/api/cron/check",
+      "destination": "/api/cron-check"
     }
   ],
   "headers": [

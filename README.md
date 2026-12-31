@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.5-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.6-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -23,6 +23,10 @@ Papan monitoring GitLab self-hosted + monitoring situs, satu layar:
   Sites up/total + yang down + SSL kritis (<7 hari), pipeline
   sukses/gagal/running + project gagal terakhir, sekali lirik dari
   home screen Android (lihat bagian PWA di bawah)
+- **Push notification** ke HP (Web Push standar VAPID, tanpa
+  dependency): situs terkonfirmasi down/pulih, pipeline gagal baru,
+  SSL <7 hari — anti-spam flap, pemicu berkala cron-job.org
+  (lihat bagian Push notification di bawah)
 - Login TOTP (kode 6 digit aplikasi authenticator) dengan setup awal
   scan QR — board ini menampilkan data project kantor, jadi selalu
   terkunci kecuali mode demo lokal
@@ -56,7 +60,8 @@ situs dengan badge agent Pantawlink, dan situs nonaktif yang redup:
 ![Sites mobile](docs/screenshots/sites-mobile.png)
 
 **Summary (PWA)** — ringkasan sekali lirik, halaman awal aplikasi
-terinstall, dengan bar install fixed di atas:
+terinstall, dengan bar install fixed di atas dan kartu notifikasi
+push di bawah:
 
 ![Summary mobile](docs/screenshots/summary-mobile.png)
 
@@ -93,6 +98,68 @@ Keamanan service worker: hanya aset statis publik yang di-cache
 saat offline menampilkan halaman offline yang jujur, bukan data
 basi seolah-olah live. Nama cache mengikuti versi aplikasi dan
 cache lama dibersihkan saat update.
+
+## Push notification
+
+Notifikasi dikirim ke perangkat yang mengaktifkan (per perangkat,
+bisa lebih dari satu) saat ada transisi yang berarti — bukan tiap
+cek. Web Push standar: VAPID (RFC 8292) + enkripsi payload
+aes128gcm (RFC 8291) diimplementasikan murni dengan Node crypto di
+`lib/push.js`, tanpa dependency npm dan tanpa CDN. Payload
+terenkripsi ujung-ke-ujung; push service (FCM/Mozilla/Apple) tidak
+bisa membaca isinya.
+
+**Cara mengaktifkan di HP:**
+
+1. Buka aplikasi terinstall (atau board di Chrome Android), login,
+   masuk halaman **Summary**.
+2. Di kartu **Notifikasi push**, tap **Aktifkan notifikasi**, lalu
+   **Allow/Izinkan** pada prompt browser.
+3. Tap **Tes notifikasi** — notifikasi tes harus muncul di HP.
+   Tombol **Matikan notifikasi** melepas perangkat ini kapan pun.
+4. Bila statusnya "izin diblokir": aktifkan izin notifikasi lewat
+   pengaturan situs/aplikasi di HP, lalu muat ulang Summary.
+
+**Aturan anti-spam** (diff di `lib/monitor.js`, state di Blob
+private `gitlab-board/push-state.json`, subscription di
+`gitlab-board/push.json` — terpisah dari state auth dan registry
+Sites):
+
+- Situs down: hanya setelah **2 cek berurutan gagal**, sekali saja
+  sampai situs pulih. Down 1x lalu up (flap) = tidak ada
+  notifikasi sama sekali, termasuk notifikasi pulihnya.
+- Situs pulih: hanya bila sebelumnya terkonfirmasi down.
+- Pipeline gagal: per id pipeline, sekali saja. Run pertama
+  pemeriksa adalah baseline — pipeline yang sudah gagal sebelum
+  fitur aktif dicatat tanpa notifikasi, biar tidak banjir lama.
+- SSL sisa <7 hari: maks **1x per hari** (WIB) per situs.
+- Situs nonaktif (disabled) tidak dicek dan tidak dinotifikasi.
+  Banyak event sejenis dalam satu run (≥4) digabung jadi satu
+  notifikasi ringkasan. Subscription kedaluwarsa (push service
+  balas 404/410) dihapus otomatis.
+
+**Pemeriksa berkala:** `GET|POST /api/cron/check` mem-probe situs
+aktif (homepage saja, budget ketat, SSRF guard yang sama; hasil
+digabung ke cache Sites tanpa menghapus deteksi stack/plugin),
+mengambil pipeline terakhir tiap project, membandingkan dengan
+state terakhir, lalu mengirim push hanya untuk transisi di atas.
+Endpoint terproteksi `CRON_SECRET` (header `x-cron-secret` atau
+`Authorization: Bearer …`, dibandingkan constant-time; tanpa
+secret yang benar selalu 401). Vercel Hobby cron terlalu terbatas,
+jadi pemicunya eksternal — contoh cron-job.org tiap 5–10 menit:
+
+- URL: `https://<project>.vercel.app/api/cron/check`
+- Method: GET (atau POST), interval 5–10 menit
+- Header: `x-cron-secret: <nilai CRON_SECRET dari env Vercel>`
+
+Env yang dibutuhkan (Production): `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` (rahasia, tidak pernah ditampilkan ke
+frontend/log), `VAPID_SUBJECT` (`mailto:…` atau URL https), dan
+`CRON_SECRET`. Public key hanya disajikan ke sesi login lewat
+`GET /api/push`. Mengganti pasangan kunci VAPID membuat semua
+subscription lama tidak berlaku — perangkat harus mengaktifkan
+ulang. Tes harness: `npm test` (vektor RFC 8291, JWT VAPID, stub
+push service, diff anti-spam, gerbang secret cron).
 
 ## Autentikasi TOTP
 
@@ -215,6 +282,8 @@ Environment variables di Portainer:
 | `GITLAB_GROUP_ID` | opsional, id grup (kosong = semua project membership) |
 | `TOTP_SECRET` | opsional; kosongkan untuk setup lewat `/setup` |
 | `BOARD_SECRET` | opsional, kunci tanda tangan sesi |
+| `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` + `VAPID_SUBJECT` | opsional, push notification (lihat bagian Push) |
+| `CRON_SECRET` | opsional, secret pemicu `/api/cron/check` |
 
 `GITLAB_BASE_URL` diatur di `docker-compose.yml`.
 
@@ -247,6 +316,8 @@ target Production):
 | `ALLOW_SETUP` | `1` untuk membuka pairing awal; setelah pairing berhasil setup auto-close, nilai ini tidak berpengaruh lagi |
 | `TOTP_SECRET` | opsional, hanya fallback lama tanpa KV/Blob |
 | `BOARD_SECRET` | opsional, kunci tanda tangan sesi |
+| `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` + `VAPID_SUBJECT` | push notification; private key tipe sensitive |
+| `CRON_SECRET` | secret pemicu `/api/cron/check` (header `x-cron-secret`) |
 
 Setup awal di Vercel dengan Blob private (sekali pairing, langsung
 auto-close):

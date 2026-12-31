@@ -100,6 +100,34 @@
   .card-link{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;
     font-size:14px;font-weight:600}
   .skel{color:var(--faint);font-size:14px;margin:12px 0 0}
+  .skel-bars{display:grid;gap:10px;margin-top:14px}
+  .skel-bar{height:18px;border-radius:6px;
+    background:linear-gradient(90deg,var(--border) 25%,#eef1f5 50%,var(--border) 75%);
+    background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+  .skel-bar.big{height:42px;width:55%}
+  .skel-bar.short{width:70%}
+  @keyframes shimmer{to{background-position:-200% 0}}
+  .retry{margin-top:12px;min-height:44px;padding:0 18px;border:0;border-radius:9px;
+    background:var(--accent);color:#fff;font-size:14px;font-weight:600}
+  .retry:hover{background:var(--accent-ink)}
+  .retry[hidden]{display:none}
+
+  .push-card{margin-top:14px}
+  .push-status{font-size:15px;font-weight:600;margin:10px 0 0}
+  .push-status.on{color:var(--ok)}
+  .push-status.off{color:var(--muted)}
+  .push-status.blocked{color:var(--fail)}
+  .push-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .push-btn{min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--border-strong);
+    background:var(--surface);font-size:14px;font-weight:600;
+    transition:background .15s,transform .12s var(--ease-out)}
+  .push-btn:active{transform:scale(.97)}
+  .push-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .push-btn.primary:hover{background:var(--accent-ink)}
+  .push-btn[disabled]{opacity:.55;cursor:default;transform:none}
+  .push-btn[hidden]{display:none}
+  .push-feedback{font-size:13.5px;margin:10px 0 0;color:var(--muted)}
+  .push-feedback:empty{display:none}
 
   nav.pages{display:flex;gap:8px;margin-top:16px}
   nav.pages a{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;
@@ -131,22 +159,52 @@
 <main class="wrap">
   <p class="updated" id="updated">Memuat status…</p>
   <div class="overall" id="overall" role="status">
-    <span class="dot" aria-hidden="true"></span><span id="overallText">Memuat…</span>
+    <span class="dot" aria-hidden="true"></span><span id="overallText">Memuat status…</span>
   </div>
+  <button class="retry" id="retryBtn" type="button" hidden>Coba lagi</button>
 
   <div class="grid">
     <section class="card" aria-label="Ringkasan Sites">
       <h2>Sites</h2>
-      <div id="sitesBody"><p class="skel">Memuat status situs…</p></div>
+      <div id="sitesBody">
+        <div class="skel-bars" aria-hidden="true">
+          <div class="skel-bar big"></div><div class="skel-bar"></div>
+          <div class="skel-bar short"></div>
+        </div>
+        <p class="skel">Memuat status situs…</p>
+      </div>
       <a class="card-link" href="/sites">Buka Sites →</a>
     </section>
 
     <section class="card" aria-label="Ringkasan pipeline">
       <h2>Pipeline terakhir</h2>
-      <div id="pipeBody"><p class="skel">Memuat status pipeline…</p></div>
+      <div id="pipeBody">
+        <div class="skel-bars" aria-hidden="true">
+          <div class="skel-bar big"></div><div class="skel-bar"></div>
+          <div class="skel-bar short"></div>
+        </div>
+        <p class="skel">Memuat status pipeline…</p>
+      </div>
       <a class="card-link" href="/">Buka Board →</a>
     </section>
   </div>
+
+  <section class="card push-card" aria-label="Notifikasi push">
+    <h2>Notifikasi push</h2>
+    <p class="push-status off" id="pushStatus">Memeriksa dukungan notifikasi…</p>
+    <p class="sub">Dikirim ke perangkat ini saat situs terkonfirmasi down
+      (2x cek berurutan), situs pulih, pipeline gagal baru, atau SSL
+      sisa &lt;7 hari. Flap sesaat tidak memicu notifikasi.</p>
+    <div class="push-actions">
+      <button class="push-btn primary" id="pushEnable" type="button" hidden>
+        Aktifkan notifikasi</button>
+      <button class="push-btn" id="pushTest" type="button" hidden>
+        Tes notifikasi</button>
+      <button class="push-btn" id="pushDisable" type="button" hidden>
+        Matikan notifikasi</button>
+    </div>
+    <p class="push-feedback" id="pushFeedback" aria-live="polite"></p>
+  </section>
 
   <nav class="pages" aria-label="Halaman">
     <a href="/">Board</a>
@@ -180,15 +238,38 @@ function ago(iso) {
   if (h < 24) return h + ' jam lalu';
   return Math.round(h / 24) + ' hari lalu';
 }
-async function fetchJSON(path) {
-  var res = await fetch(path, { headers: { Accept: 'application/json' } });
-  if (res.status === 401) { location.href = '/login'; throw new Error('unauthorized'); }
-  var data = await res.json().catch(function () { return null; });
-  if (!res.ok) throw new Error((data && data.message) || ('HTTP ' + res.status));
-  return data;
+// Timeout per sumber: fetch yang menggantung tidak boleh membuat
+// halaman kosong/loading selamanya — gagal jelas + bisa coba lagi.
+async function fetchJSON(path, timeoutMs) {
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 20000);
+  try {
+    var res = await fetch(path, {
+      headers: { Accept: 'application/json' }, signal: ctrl.signal,
+    });
+    if (res.status === 401) {
+      location.href = '/login';
+      throw new Error('unauthorized');
+    }
+    var data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      throw new Error((data && data.message) || ('HTTP ' + res.status));
+    }
+    return data;
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      throw new Error('terlalu lama, tidak ada respons dari server');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-var state = { sites: null, board: null, sitesErr: null, boardErr: null, at: null };
+var state = {
+  sites: null, board: null, sitesErr: null, boardErr: null, at: null,
+  sitesPending: true, boardPending: true,
+};
 
 function renderSites() {
   var el = $('sitesBody');
@@ -268,13 +349,19 @@ function renderPipe() {
 
 function renderOverall() {
   var box = $('overall'), txt = $('overallText');
+  $('retryBtn').hidden = !(state.sitesErr || state.boardErr);
   if (state.sitesErr && state.boardErr) {
     box.className = 'overall bad';
     txt.textContent = 'Gagal ambil status' +
-      (navigator.onLine ? '' : ' — kamu sedang offline') + '.';
+      (navigator.onLine ? '' : ' — kamu sedang offline') +
+      '. Coba lagi sebentar lagi.';
     return;
   }
-  if (!state.sites && !state.board) return;
+  if (!state.sites && !state.board) {
+    box.className = 'overall';
+    txt.textContent = 'Memuat status…';
+    return;
+  }
   var down = 0, ssl = 0, fail = 0;
   if (state.sites) {
     (state.sites.sites || []).forEach(function (s) {
@@ -293,14 +380,20 @@ function renderOverall() {
   if (down) problems.push(down + ' situs down');
   if (fail) problems.push(fail + ' pipeline gagal');
   if (ssl) problems.push(ssl + ' SSL <7 hari');
+  var pending = state.sitesPending || state.boardPending;
   if (down || fail) {
     box.className = 'overall bad';
-    txt.textContent = 'Ada masalah: ' + problems.join(' · ') + '.';
+    txt.textContent = 'Ada masalah: ' + problems.join(' · ') + '.' +
+      (pending ? ' (sebagian masih dimuat)' : '');
   } else if (ssl || state.sitesErr || state.boardErr) {
     box.className = 'overall warn';
-    txt.textContent = problems.length
+    txt.textContent = (problems.length
       ? 'Perlu perhatian: ' + problems.join(' · ') + '.'
-      : 'Sebagian status gagal diambil, sisanya aman.';
+      : 'Sebagian status gagal diambil, sisanya aman.') +
+      (pending ? ' (sebagian masih dimuat)' : '');
+  } else if (pending) {
+    box.className = 'overall warn';
+    txt.textContent = 'Sebagian status sudah dimuat, sisanya masih diambil…';
   } else {
     box.className = 'overall ok';
     txt.textContent = 'Semua aman — situs up, pipeline tidak ada yang gagal.';
@@ -308,40 +401,252 @@ function renderOverall() {
 }
 
 var busy = false;
+// Render progresif per sumber: kartu yang datanya sudah datang langsung
+// tampil, tidak menunggu sumber lain. Dulu keduanya ditunggu sekaligus
+// (allSettled) — board yang lambat membuat halaman kelihatan kosong
+// padahal status sites sudah siap.
 async function refresh() {
   if (busy) return;
   busy = true;
   var btn = $('refreshBtn');
   btn.disabled = true;
   btn.classList.add('busy');
-  var results = await Promise.allSettled([
-    fetchJSON('/api/sites'), fetchJSON('/api/board'),
-  ]);
-  if (results[0].status === 'fulfilled') {
-    state.sites = results[0].value; state.sitesErr = null;
-  } else if (results[0].reason.message !== 'unauthorized') {
-    state.sitesErr = results[0].reason.message;
-  }
-  if (results[1].status === 'fulfilled') {
-    state.board = results[1].value; state.boardErr = null;
-  } else if (results[1].reason.message !== 'unauthorized') {
-    state.boardErr = results[1].reason.message;
-  }
-  state.at = new Date();
-  var version = (state.board && state.board.version) ||
-    (state.sites && state.sites.version);
-  if (version) $('ver').textContent = 'GitLab Board v' + version;
-  $('updated').textContent = 'Diperbarui pukul ' + clock(state.at.toISOString()) +
-    (navigator.onLine ? '' : ' · offline');
-  renderSites();
-  renderPipe();
+  state.sitesPending = true;
+  state.boardPending = true;
   renderOverall();
+
+  function settle() {
+    state.at = new Date();
+    var version = (state.board && state.board.version) ||
+      (state.sites && state.sites.version);
+    if (version) $('ver').textContent = 'GitLab Board v' + version;
+    var pending = state.sitesPending || state.boardPending;
+    $('updated').textContent = (state.sites || state.board
+      ? 'Diperbarui pukul ' + clock(state.at.toISOString())
+      : 'Memuat status…') +
+      (pending && (state.sites || state.board) ? ' · sebagian masih dimuat' : '') +
+      (navigator.onLine ? '' : ' · offline');
+    renderSites();
+    renderPipe();
+    renderOverall();
+  }
+
+  var sitesDone = fetchJSON('/api/sites', 15000).then(function (data) {
+    state.sites = data; state.sitesErr = null;
+  }, function (e) {
+    if (e.message !== 'unauthorized') state.sitesErr = e.message;
+  }).then(function () { state.sitesPending = false; settle(); });
+
+  var boardDone = fetchJSON('/api/board', 30000).then(function (data) {
+    state.board = data; state.boardErr = null;
+  }, function (e) {
+    if (e.message !== 'unauthorized') state.boardErr = e.message;
+  }).then(function () { state.boardPending = false; settle(); });
+
+  await Promise.all([sitesDone, boardDone]);
   btn.disabled = false;
   btn.classList.remove('busy');
   busy = false;
 }
 
+// ---------- notifikasi push per perangkat ----------
+var pushState = {
+  supported: 'serviceWorker' in navigator && 'PushManager' in window &&
+    'Notification' in window,
+  server: null,       // respons GET /api/push
+  subscription: null, // PushSubscription perangkat ini
+  busy: false,
+};
+
+function pushFeedback(msg) { $('pushFeedback').textContent = msg || ''; }
+
+function renderPush() {
+  var status = $('pushStatus');
+  var enable = $('pushEnable'), test = $('pushTest'), disable = $('pushDisable');
+  enable.hidden = test.hidden = disable.hidden = true;
+  enable.disabled = test.disabled = disable.disabled = pushState.busy;
+  if (!pushState.supported) {
+    status.className = 'push-status blocked';
+    status.textContent = 'Browser ini tidak mendukung push notification. ' +
+      'Pakai Chrome Android / aplikasi terinstall.';
+    return;
+  }
+  if (pushState.swUnavailable) {
+    status.className = 'push-status blocked';
+    status.textContent = 'Service worker belum aktif di browser ini. ' +
+      'Muat ulang halaman; bila tetap begini, pakai Chrome Android / ' +
+      'aplikasi terinstall.';
+    return;
+  }
+  if (pushState.server && !pushState.server.configured) {
+    status.className = 'push-status blocked';
+    status.textContent = 'Server belum dikonfigurasi VAPID, ' +
+      'notifikasi belum bisa diaktifkan.';
+    return;
+  }
+  var permission = Notification.permission;
+  if (permission === 'denied') {
+    status.className = 'push-status blocked';
+    status.textContent = 'Izin notifikasi diblokir browser. Aktifkan lewat ' +
+      'pengaturan situs/aplikasi di HP, lalu muat ulang halaman ini.';
+    return;
+  }
+  if (pushState.subscription) {
+    status.className = 'push-status on';
+    status.textContent = 'Aktif di perangkat ini.';
+    test.hidden = false;
+    disable.hidden = false;
+    return;
+  }
+  status.className = 'push-status off';
+  status.textContent = permission === 'granted'
+    ? 'Izin sudah diberikan, perangkat ini belum terdaftar.'
+    : 'Belum aktif di perangkat ini.';
+  enable.hidden = false;
+}
+
+async function pushApi(body) {
+  var res = await fetch('/api/push', body ? {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  } : { headers: { Accept: 'application/json' } });
+  if (res.status === 401) { location.href = '/login'; throw new Error('unauthorized'); }
+  var data = await res.json().catch(function () { return null; });
+  if (!res.ok) throw new Error((data && data.message) || ('HTTP ' + res.status));
+  return data;
+}
+
+function urlBase64ToUint8Array(base64) {
+  var padding = '='.repeat((4 - base64.length % 4) % 4);
+  var raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  var out = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+// serviceWorker.ready tidak pernah resolve bila registrasi gagal —
+// jangan sampai status nyangkut "memeriksa" selamanya.
+async function swReady() {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise(function (resolve) {
+      setTimeout(function () { resolve(null); }, 6000);
+    }),
+  ]);
+}
+
+async function initPush() {
+  if (!pushState.supported) { renderPush(); return; }
+  try {
+    var reg = await swReady();
+    if (!reg) { pushState.swUnavailable = true; renderPush(); return; }
+    pushState.subscription = await reg.pushManager.getSubscription();
+    pushState.server = await pushApi(null);
+    if (pushState.subscription) {
+      // Sinkronkan diam-diam: server mungkin kehilangan datanya.
+      await pushApi({
+        action: 'subscribe',
+        subscription: pushState.subscription.toJSON(),
+      }).catch(function () {});
+    }
+  } catch (e) {
+    if (e.message !== 'unauthorized') {
+      pushFeedback('Gagal memeriksa status notifikasi: ' + e.message);
+    }
+  }
+  renderPush();
+}
+
+async function enablePush() {
+  if (pushState.busy) return;
+  pushState.busy = true; renderPush(); pushFeedback('');
+  try {
+    if (!pushState.server || !pushState.server.public_key) {
+      pushState.server = await pushApi(null);
+    }
+    if (!pushState.server.public_key) {
+      throw new Error('Server belum dikonfigurasi VAPID.');
+    }
+    var permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      pushFeedback(permission === 'denied'
+        ? 'Izin ditolak. Aktifkan lewat pengaturan situs/aplikasi di HP.'
+        : 'Izin belum diberikan.');
+      return;
+    }
+    var reg = await swReady();
+    if (!reg) throw new Error('Service worker belum aktif, muat ulang halaman.');
+    var key = urlBase64ToUint8Array(pushState.server.public_key);
+    var sub;
+    try {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true, applicationServerKey: key,
+      });
+    } catch (e) {
+      // Subscription lama dengan kunci VAPID berbeda: lepas, coba lagi.
+      var old = await reg.pushManager.getSubscription();
+      if (!old) throw e;
+      await old.unsubscribe().catch(function () {});
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true, applicationServerKey: key,
+      });
+    }
+    await pushApi({ action: 'subscribe', subscription: sub.toJSON() });
+    pushState.subscription = sub;
+    pushFeedback('Notifikasi aktif. Coba tombol Tes notifikasi.');
+  } catch (e) {
+    if (e.message !== 'unauthorized') {
+      pushFeedback('Gagal mengaktifkan: ' + e.message);
+    }
+  } finally {
+    pushState.busy = false;
+    renderPush();
+  }
+}
+
+async function disablePush() {
+  if (pushState.busy || !pushState.subscription) return;
+  pushState.busy = true; renderPush(); pushFeedback('');
+  try {
+    await pushApi({
+      action: 'unsubscribe', endpoint: pushState.subscription.endpoint,
+    }).catch(function () {});
+    await pushState.subscription.unsubscribe().catch(function () {});
+    pushState.subscription = null;
+    pushFeedback('Notifikasi dimatikan di perangkat ini.');
+  } finally {
+    pushState.busy = false;
+    renderPush();
+  }
+}
+
+async function testPush() {
+  if (pushState.busy || !pushState.subscription) return;
+  pushState.busy = true; renderPush(); pushFeedback('Mengirim tes…');
+  try {
+    await pushApi({
+      action: 'test', endpoint: pushState.subscription.endpoint,
+    });
+    pushFeedback('Tes terkirim — cek notifikasi di perangkat ini.');
+  } catch (e) {
+    if (e.message !== 'unauthorized') {
+      pushFeedback('Tes gagal: ' + e.message);
+      if (/kedaluwarsa/.test(e.message)) pushState.subscription = null;
+    }
+  } finally {
+    pushState.busy = false;
+    renderPush();
+  }
+}
+
+$('pushEnable').addEventListener('click', enablePush);
+$('pushDisable').addEventListener('click', disablePush);
+$('pushTest').addEventListener('click', testPush);
+initPush();
+
 $('refreshBtn').addEventListener('click', refresh);
+$('retryBtn').addEventListener('click', refresh);
 addEventListener('online', refresh);
 addEventListener('offline', function () {
   $('updated').textContent = 'Kamu sedang offline' +

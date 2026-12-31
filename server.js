@@ -55,6 +55,8 @@ const API = {
   '/api/wp': handlers.handleWp,           // alias lama
   '/api/wp/check': handlers.handleWpCheck,
   '/api/pantawlink-zip': handlers.handlePantawlinkZip,
+  '/api/push': handlers.handlePush,
+  '/api/cron/check': handlers.handleCronCheck,
 };
 
 function readBody(req) {

@@ -840,6 +840,7 @@ const PAGE_PATH = {board:'/', report:'/report', sites:'/sites'};
 const PAGE_TITLE = {board:'GitLab Board', report:'Report · GitLab Board',
   sites:'Sites · GitLab Board'};
 function showPage(p, push){
+  if (!PAGE_PATH[p]) return; // bukan page SPA (mis. summary)
   page = p;
   $('page-board').hidden = p !== 'board';
   $('page-report').hidden = p !== 'report';
@@ -863,6 +864,11 @@ function showPage(p, push){
 }
 document.querySelectorAll('nav a').forEach(a => {
   a.addEventListener('click', e => {
+    // Summary halaman terpisah (/summary), bukan page SPA di sini:
+    // biarkan navigasi beneran. Dulu ikut di-preventDefault lalu
+    // showPage('summary') menyembunyikan semua page dan error di
+    // $('page-summary') yang tidak ada -> halaman kosong.
+    if (!PAGE_PATH[a.dataset.nav]) return;
     e.preventDefault();
     if (a.dataset.nav !== page) showPage(a.dataset.nav, true);
   });

@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.5';
+const VERSION = '0.9.0-alpha.6';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
@@ -80,4 +80,78 @@ self.addEventListener('fetch', (event) => {
     );
   }
   // Sisanya: biarkan browser ambil dari network seperti biasa.
+});
+
+// ---------- push notification ----------
+// Payload dari server: {title, body, url, tag}. URL hanya path lokal
+// (diawali "/") — payload aneh tidak bisa mengarahkan ke situs lain.
+function safePath(url) {
+  return typeof url === 'string' && url.startsWith('/') &&
+    !url.startsWith('//') ? url : '/summary';
+}
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = String(data.title || 'GitLab Board').slice(0, 120);
+  event.waitUntil(self.registration.showNotification(title, {
+    body: String(data.body || '').slice(0, 300),
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: String(data.tag || 'gb-push').slice(0, 80),
+    data: { url: safePath(data.url) },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = safePath(event.notification.data &&
+    event.notification.data.url);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if (new URL(client.url).origin === self.location.origin) {
+            if ('navigate' in client) client.navigate(target).catch(() => {});
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(target);
+      })
+  );
+});
+
+// Browser mengganti subscription (rotasi endpoint): daftar ulang ke
+// server dengan kunci yang sama, hapus endpoint lama. Cookie sesi
+// ikut terkirim same-origin; tanpa sesi server menolak dan user
+// mengaktifkan ulang dari /summary.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const oldSub = event.oldSubscription;
+  const key = oldSub && oldSub.options &&
+    oldSub.options.applicationServerKey;
+  if (!key) return;
+  event.waitUntil(
+    self.registration.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: key,
+    }).then(async (sub) => {
+      if (oldSub && oldSub.endpoint !== sub.endpoint) {
+        await fetch('/api/push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'unsubscribe', endpoint: oldSub.endpoint,
+          }),
+        }).catch(() => {});
+      }
+      await fetch('/api/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'subscribe', subscription: sub.toJSON(),
+        }),
+      }).catch(() => {});
+    }).catch(() => {})
+  );
 });

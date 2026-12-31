@@ -4,6 +4,61 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.6 — 2026-12-31
+
+Push notification PWA + perbaikan halaman Summary kosong dari navbar.
+
+- **Bug Summary kosong (akar masalah):** navbar Board/Report/Sites
+  adalah SPA — semua klik nav di-`preventDefault` lalu `showPage()`,
+  tapi `summary` (baru di alpha.5) tidak dikenal `showPage`:
+  ketiga halaman disembunyikan, lalu `$('page-summary')` yang tidak
+  ada membuat JS error dan halaman tampil kosong. Sekarang link
+  Summary melakukan navigasi beneran ke `/summary`, dan `showPage`
+  menolak page yang bukan SPA. HTML tidak di-cache service worker
+  (network-first), jadi perbaikan langsung terasa tanpa menunggu
+  cache lama kedaluwarsa.
+- **Summary tidak lagi terasa kosong saat loading:** kartu Sites dan
+  Pipeline dirender progresif begitu datanya datang (dulu menunggu
+  keduanya sekaligus — board yang lambat menahan semuanya), skeleton
+  shimmer yang jelas, timeout per sumber (Sites 15 detik, Board 30
+  detik), dan keadaan error menampilkan pesan + tombol **Coba lagi**
+  alih-alih diam.
+- **Push notification (Web Push standar, nol dependency):** VAPID
+  JWT ES256 (RFC 8292) + enkripsi payload aes128gcm (RFC 8291)
+  murni Node crypto di `lib/push.js`. Kunci dari env
+  `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT`; private
+  key tidak pernah keluar ke frontend/log, public key hanya untuk
+  sesi login (`GET /api/push`).
+- **Kartu Notifikasi push di `/summary`:** status izin jelas
+  (belum aktif/aktif/diblokir/tidak didukung), tombol
+  Aktifkan/Matikan/Tes notifikasi per perangkat. Subscription
+  disimpan di Blob private `gitlab-board/push.json` (terpisah dari
+  state auth + registry Sites); subscription kedaluwarsa (404/410)
+  dihapus otomatis; rotasi subscription browser ditangani service
+  worker (`pushsubscriptionchange`).
+- **Pemeriksa berkala `GET|POST /api/cron/check`** terproteksi
+  `CRON_SECRET` (header `x-cron-secret`/`Authorization: Bearer`,
+  constant-time, tanpa secret benar = 401), dipicu cron-job.org
+  tiap 5–10 menit. Probe situs aktif (hormati disabled, SSRF guard
+  sama, budget ketat, hasil digabung ke cache Sites) + pipeline
+  terakhir tiap project, lalu push hanya untuk transisi: situs
+  down terkonfirmasi 2x cek berurutan, situs pulih, pipeline gagal
+  baru per id (run pertama baseline tanpa banjir), SSL <7 hari
+  maks 1x/hari/situs. Flap tidak memicu notifikasi; ≥4 event
+  sejenis digabung satu ringkasan. State diff di Blob private
+  `gitlab-board/push-state.json`, kunci anti-tumpang-tindih antar
+  run.
+- **Service worker:** event `push` menampilkan notifikasi
+  (judul/isi/tag dari payload terenkripsi), klik notifikasi
+  membuka/fokus halaman terkait (`/sites`, `/`, `/summary`; URL
+  hanya path lokal). Aturan cache alpha.5 tetap: API dan HTML
+  terautentikasi tidak pernah di-cache.
+- **Harness `npm test`** (`node --test`, tanpa dependency): vektor
+  enkripsi RFC 8291 §5 persis, roundtrip dekripsi independen,
+  verifikasi JWT VAPID, stub push service 201/404/410, diff
+  down-2x/pulih/flap/pipeline/SSL/disabled/agregasi, gerbang
+  secret cron.
+
 ## v0.9.0-alpha.5 — 2026-12-31
 
 PWA installable: board bisa dipasang ke home screen Android sebagai
