@@ -145,7 +145,7 @@ test('cron meneruskan wa_text ke payload push (bukan terbuang)', () => {
   assert.match(src, /wa_text: n\.wa_text/);
 });
 
-// ---------- deeplink aplikasi WhatsApp (alpha.10) ----------
+// ---------- deeplink aplikasi WhatsApp (alpha.11) ----------
 
 const UA_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) ' +
   'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36';
@@ -182,32 +182,26 @@ test('platformOf: Android/iOS/mobile/desktop dari UA + hints + sentuh', () => {
   assert.equal(wa.platformOf({}), 'desktop');
 });
 
-test('URL deeplink whatsapp:// + intent Android ter-encode, tanpa perantara', () => {
+test('href Android/iOS persis whatsapp:// ter-encode, tanpa intent', () => {
   const text = '⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. ' +
     'Tolong dicek ya.';
   const deep = wa.waDeepUrl(text);
   assert.equal(deep, 'whatsapp://send?text=' + encodeURIComponent(text));
   assert.ok(!deep.includes('api.whatsapp.com'));
   assert.ok(!deep.includes(' '));
+  // Jalur intent alpha.10 sudah dibuang total, bukan ditambal.
+  assert.equal(wa.waIntentUrl, undefined);
 
-  const intent = wa.waIntentUrl(text);
-  assert.ok(intent.startsWith(
-    'intent://send?text=' + encodeURIComponent(text) + '#Intent;'));
-  assert.ok(intent.includes('scheme=whatsapp;'));
-  assert.ok(intent.endsWith(';end'));
-  // Fallback di dalam intent = persis wa.me teks yang sama.
-  const m = intent.match(/S\.browser_fallback_url=([^;]+);end$/);
-  assert.ok(m, intent);
-  assert.equal(decodeURIComponent(m[1]), wa.waUrl(text));
-  // Tanpa package: WhatsApp Business penangan skema ikut bisa kebuka.
-  assert.ok(!intent.includes('package='));
-
-  // href per platform.
-  assert.equal(wa.waShareUrl(text, { userAgent: UA_ANDROID }), intent);
+  // href per platform: SEMUA mobile whatsapp:// langsung di
+  // anchor (Android Chrome/PWA + Firefox + iOS sama), desktop
+  // wa.me. Tanpa package terkunci: WhatsApp Business penangan
+  // skema whatsapp ikut bisa kebuka.
+  assert.equal(wa.waShareUrl(text, { userAgent: UA_ANDROID }), deep);
   assert.equal(wa.waShareUrl(text, { userAgent: UA_ANDROID_FIREFOX }), deep);
   assert.equal(wa.waShareUrl(text, { userAgent: UA_IPHONE }), deep);
   assert.equal(wa.waShareUrl(text, { userAgent: UA_DESKTOP }),
     wa.waUrl(text));
+  assert.ok(!deep.includes('package='));
 });
 
 // Mock document/window/timer buat openWa: timer tidak jalan sendiri,
@@ -227,7 +221,8 @@ function mockOpen(env, extra = {}) {
     addEventListener: (n, fn) => { listeners.window[n] = fn; },
     removeEventListener: (n) => { delete listeners.window[n]; },
   };
-  const handle = wa.openWa(extra.text || '⚠️ a.id down, tolong dicek ya.', {
+  const open = extra.arm ? wa.armWaFallback : wa.openWa;
+  const handle = open(extra.text || '⚠️ a.id down, tolong dicek ya.', {
     env,
     navigate: extra.navigate || (url => navigated.push(url)),
     document: doc,
@@ -255,18 +250,69 @@ function mockOpen(env, extra = {}) {
   };
 }
 
-test('openWa desktop: wa.me saja; Android: intent saja tanpa timer', () => {
+test('openWa desktop: wa.me saja; Android: whatsapp:// + timer fallback', () => {
   const text = '⚠️ a.id down, tolong dicek ya.';
   const desk = mockOpen({ userAgent: UA_DESKTOP }, { text });
   assert.equal(desk.handle.mode, 'web');
   assert.deepEqual(desk.navigated, [wa.waUrl(text)]);
   assert.equal(desk.timers.length, 0);
 
+  // Android sekarang sama seperti iOS: deeplink whatsapp://
+  // langsung (bukan intent alpha.10) + fallback wa.me via timer
+  // hanya bila halaman tetap terlihat (aplikasi tidak kebuka).
   const andro = mockOpen({ userAgent: UA_ANDROID }, { text });
-  assert.equal(andro.handle.mode, 'intent');
-  assert.deepEqual(andro.navigated, [wa.waIntentUrl(text)]);
-  // Fallback Android di dalam intent; timer JS hanya bisa dobel.
-  assert.equal(andro.timers.length, 0);
+  assert.equal(andro.handle.mode, 'app');
+  assert.equal(andro.handle.platform, 'android');
+  assert.deepEqual(andro.navigated, [wa.waDeepUrl(text)]);
+  assert.equal(andro.timers.length, 1);
+  assert.equal(andro.timers[0].ms, wa.FALLBACK_MS);
+  andro.advance(wa.FALLBACK_MS);
+  andro.fireTimer();
+  assert.deepEqual(andro.navigated, [wa.waDeepUrl(text), wa.waUrl(text)]);
+
+  // Android aplikasi kebuka (hidden): fallback tidak pernah jalan.
+  const opened = mockOpen({ userAgent: UA_ANDROID }, { text });
+  opened.hide();
+  opened.advance(wa.FALLBACK_MS);
+  opened.fireTimer();
+  assert.deepEqual(opened.navigated, [wa.waDeepUrl(text)]);
+});
+
+test('armWaFallback: tidak menavigasi sendiri, hanya timer fallback', () => {
+  const text = '⚠️ a.id down, tolong dicek ya.';
+  // Jalur tombol halaman: anchor yang dinavigasikan browser dari
+  // tap user; arm TIDAK boleh menavigasi apa pun di awal (itu
+  // yang memutus gesture di alpha.10).
+  const m = mockOpen({ userAgent: UA_ANDROID }, { text, arm: true });
+  assert.equal(m.handle.mode, 'armed');
+  assert.equal(m.handle.url, wa.waDeepUrl(text));
+  assert.deepEqual(m.navigated, []);
+  assert.equal(m.timers.length, 1);
+  // Aplikasi tidak kebuka (halaman tetap terlihat): wa.me.
+  m.advance(wa.FALLBACK_MS);
+  m.fireTimer();
+  assert.deepEqual(m.navigated, [wa.waUrl(text)]);
+
+  // Aplikasi kebuka (hidden lalu balik terlihat): batal permanen.
+  const opened = mockOpen({ userAgent: UA_ANDROID }, { text, arm: true });
+  opened.hide();
+  opened.doc.hidden = false;
+  opened.doc.visibilityState = 'visible';
+  opened.advance(wa.FALLBACK_MS);
+  opened.fireTimer();
+  assert.deepEqual(opened.navigated, []);
+
+  // Tap beruntun: arm baru membatalkan arm lama (satu timer aktif,
+  // fallback tidak dobel).
+  const first = mockOpen({ userAgent: UA_ANDROID }, { text, arm: true });
+  const second = mockOpen({ userAgent: UA_ANDROID }, { text, arm: true });
+  assert.equal(first.timers.length, 0);
+  assert.equal(second.timers.length, 1);
+  second.advance(wa.FALLBACK_MS);
+  second.fireTimer();
+  first.fireTimer();
+  assert.deepEqual(first.navigated, []);
+  assert.deepEqual(second.navigated, [wa.waUrl(text)]);
 });
 
 test('openWa iOS: whatsapp:// lalu fallback wa.me bila app tidak kebuka', () => {
@@ -326,20 +372,31 @@ test('openWa: navigasi deeplink ditolak sinkron -> fallback langsung', () => {
   assert.deepEqual(navigated, [wa.waUrl(text)]); // tidak dobel
 });
 
-test('halaman Sites: href per platform + klik mobile diintersep openWa', () => {
+test('halaman Sites: href whatsapp:// + klik TIDAK diintersep', () => {
   const src = fs.readFileSync(
     path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(src, /GbWa\.waShareUrl\(text\)/);
   assert.match(src, /data-wa-text=/);
-  assert.match(src, /GbWa\.openWa\(a\.dataset\.waText/);
+  assert.match(src, /GbWa\.armWaFallback\(a\.dataset\.waText/);
   assert.match(src, /platformOf\(\) === 'desktop'\) return;/);
-  // Halaman perantara yang dikeluhkan user tidak dipakai di mana pun.
+  // Inti perbaikan alpha.11: handler klik Kirim WA tidak boleh
+  // preventDefault / navigasi ulang via openWa — anchor
+  // whatsapp:// harus dinavigasikan browser dari tap user.
+  const handlerStart = src.indexOf('Klik Kirim WA di HP');
+  const handler = src.slice(
+    src.indexOf("document.addEventListener('click'", handlerStart),
+    src.indexOf('function wpCard'));
+  assert.ok(!handler.includes('preventDefault'), handler);
+  assert.ok(!handler.includes('openWa'), handler);
+  // Halaman perantara + skema intent alpha.10 tidak dipakai di
+  // mana pun di aset publik. Komentar boleh menyebut
+  // api.whatsapp.com sebagai yang dihindari; URL aktif dan
+  // skema intent yang tidak boleh ada.
   for (const f of ['index.html', 'sites.html', 'report.html', 'sw.js',
     'wa.js']) {
     const body = fs.readFileSync(
       path.join(__dirname, '..', 'public', f), 'utf8');
-    // Komentar boleh menyebutnya sebagai yang dihindari; URL aktif
-    // (https://api.whatsapp.com) yang tidak boleh ada.
     assert.ok(!body.includes('https://api.whatsapp.com'), f);
+    assert.ok(!body.includes('intent://'), f);
   }
 });

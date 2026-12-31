@@ -2109,10 +2109,14 @@ function agentLine(s){
 /* Tombol "Kirim WA" tiap kartu situs (termasuk nonaktif): membuka
    share WhatsApp dengan kalimat alert singkat dari status terakhir
    (public/wa.js, pembentuk yang sama dengan push notification).
-   Di HP langsung deeplink ke aplikasi WhatsApp (Android intent
-   berskema whatsapp + fallback wa.me bawaan browser; iOS/mobile
-   lain whatsapp:// + fallback wa.me via timer/visibilitychange
-   di GbWa.openWa) — tanpa halaman perantara api.whatsapp.com.
+   Di HP href anchor langsung whatsapp://send?text=… (Android,
+   iOS, mobile lain sama) dan tap user sendiri yang
+   menavigasikannya — TIDAK diintersep preventDefault/openWa,
+   karena jalur intent + navigasi script alpha.10 terbukti tidak
+   membuka aplikasi di HP Android user (gesture/user activation
+   putus). JS hanya memasang fallback wa.me via
+   timer/visibilitychange (GbWa.armWaFallback) bila aplikasi
+   tidak kebuka. Tanpa halaman perantara api.whatsapp.com.
    Di desktop wa.me di tab baru (WhatsApp Web/desktop).
    User memilih penerima/grup lalu menekan kirim di WhatsApp —
    forward manual, bukan kirim otomatis. Hasil probe versi lama
@@ -2131,9 +2135,10 @@ function waButton(s, oldProbe){
   const platform = window.GbWa ? GbWa.platformOf() : 'desktop';
   const href = window.GbWa ? GbWa.waShareUrl(text)
     : 'https://wa.me/?text=' + encodeURIComponent(text);
-  // Mobile: href deeplink/intent tanpa target=_blank (tab kosong
-  // sisa tidak ditinggalkan); kliknya diintersep handler di bawah
-  // buat fallback. Desktop: wa.me tab baru seperti sebelumnya.
+  // Mobile: href whatsapp:// tanpa target=_blank (tab kosong sisa
+  // tidak ditinggalkan); kliknya TIDAK diintersep, handler di
+  // bawah hanya memasang timer fallback. Desktop: wa.me tab baru
+  // seperti sebelumnya.
   const target = platform === 'desktop'
     ? ' target="_blank" rel="noopener"' : '';
   return '<a class="mini wa" href="' + esc(href) + '"' + target + ' ' +
@@ -2142,10 +2147,14 @@ function waButton(s, oldProbe){
     'title="Forward ke WhatsApp: ' + esc(text) + '">' +
     WA_ICON + 'Kirim WA</a>';
 }
-/* Klik Kirim WA di HP: cegat navigasi anchor biasa lalu buka via
-   GbWa.openWa (deeplink aplikasi + fallback wa.me yang aman dari
-   dobel-buka). Desktop dibiarkan default (wa.me tab baru), begitu
-   juga klik bermodifier/klik tengah buat buka tab manual. */
+/* Klik Kirim WA di HP: JANGAN preventDefault dan jangan navigasi
+   ulang lewat JS — anchor href=whatsapp://send?text=… harus
+   dinavigasikan browser sendiri dari tap user supaya gesture/
+   user activation utuh (jalur intersep + intent alpha.10 tidak
+   membuka aplikasi di Android). Handler ini hanya memasang
+   fallback wa.me (timer + visibilitychange/pagehide, batal
+   permanen begitu aplikasi kebuka). Desktop dibiarkan default
+   (wa.me tab baru), begitu juga klik bermodifier/klik tengah. */
 document.addEventListener('click', e => {
   const a = e.target && e.target.closest
     ? e.target.closest('a[data-wa-text]') : null;
@@ -2153,8 +2162,7 @@ document.addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
       (e.button != null && e.button > 0)) return;
   if (GbWa.platformOf() === 'desktop') return;
-  e.preventDefault();
-  GbWa.openWa(a.dataset.waText || '');
+  GbWa.armWaFallback(a.dataset.waText || '');
 });
 function wpCard(s, i){
   const l = s.last;

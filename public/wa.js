@@ -7,10 +7,11 @@
 // Kalimatnya SATU kalimat pendek bahasa Indonesia, hanya memuat
 // domain + status + jam cek WIB — tidak ada token/data sensitif.
 // Tombolnya membuka share WhatsApp: di HP langsung deeplink ke
-// aplikasi (Android: intent berskema whatsapp dengan fallback
-// wa.me bawaan browser; iOS/mobile lain: whatsapp://send?text=…
-// + fallback wa.me bila aplikasi tidak kebuka), di desktop
-// wa.me/?text=… (WhatsApp Web/desktop) — tanpa halaman perantara
+// aplikasi (semua mobile, termasuk Android: href anchor
+// whatsapp://send?text=… apa adanya dari tap user + fallback
+// wa.me via timer/visibilitychange bila aplikasi tidak kebuka),
+// di desktop wa.me/?text=… (WhatsApp Web/desktop) — tanpa
+// halaman perantara
 // api.whatsapp.com. User tetap memilih penerima/grup dan menekan
 // kirim sendiri di WhatsApp, jadi ini forward manual, bukan
 // kirim otomatis.
@@ -156,19 +157,20 @@
       encodeURIComponent(clean(text, MAX_WA_TEXT));
   }
 
-  // Intent Android berskema whatsapp (tanpa package, jadi WhatsApp
-  // biasa maupun Business yang menangani skema ini bisa kebuka).
-  // Keunggulan atas whatsapp:// polos di Chrome Android: bila tidak
-  // ada aplikasi penangan skema, browser sendiri yang membuka
-  // S.browser_fallback_url (wa.me) — bukan halaman error
-  // ERR_UNKNOWN_URL_SCHEME yang membuang halaman board + timer
-  // fallback JS-nya.
-  function waIntentUrl(text) {
-    return 'intent://send?text=' +
-      encodeURIComponent(clean(text, MAX_WA_TEXT)) +
-      '#Intent;scheme=whatsapp;S.browser_fallback_url=' +
-      encodeURIComponent(waUrl(text)) + ';end';
-  }
+  // CATATAN alpha.10 -> alpha.11 (terbukti di HP Android user:
+  // "gak kebuka ke appnya"): jalur Android alpha.10 memakai
+  // intent berskema whatsapp TANPA action/category/package, dan
+  // kliknya diintersep preventDefault() lalu dinavigasikan ulang
+  // lewat JS. Kombinasi itu rapuh di Chrome/PWA Android: intent
+  // tanpa action VIEW + category BROWSABLE tidak selalu cocok
+  // dengan intent-filter WhatsApp, dan navigasi intent dari
+  // script (bukan anchor yang benar-benar ditap) bisa kehilangan
+  // user activation sehingga browser menolak/mendiamkannya.
+  // Makanya alpha.11 TIDAK memakai intent sama sekali: href
+  // anchor langsung whatsapp://send?text=… — skema yang
+  // didaftarkan WhatsApp biasa maupun Business, tanpa mengunci
+  // package tertentu yang akan menutup jalan WhatsApp Business
+  // — klik tidak diintersep, JS hanya memasang timer fallback.
 
   // Deteksi platform dari navigator (atau env suntikan buat tes:
   // {userAgent, userAgentData:{mobile,platform}, maxTouchPoints}).
@@ -198,45 +200,39 @@
     return 'desktop';
   }
 
-  function isFirefox(env) {
-    var nav = env || (typeof navigator !== 'undefined' ? navigator : null);
-    return !!nav && /Firefox\//i.test(String(nav.userAgent || ''));
-  }
-
-  // URL yang dipasang sebagai href tombol per platform: Android
-  // intent (fallback wa.me di dalamnya), iOS/mobile lain deeplink
-  // whatsapp://, desktop wa.me. Firefox Android tidak menangani
-  // intent:// seandal Chrome, jadi ia memakai whatsapp:// polos
-  // (fallback-nya timer di openWa).
+  // URL yang dipasang sebagai href tombol per platform: SEMUA
+  // mobile (Android termasuk Firefox, iOS, mobile lain) deeplink
+  // whatsapp:// langsung di anchor — tap user sendiri yang
+  // menavigasikannya, tanpa intersep JS. Desktop wa.me.
   function waShareUrl(text, env) {
-    var platform = platformOf(env);
-    if (platform === 'android' && !isFirefox(env)) {
-      return waIntentUrl(text);
-    }
-    if (platform !== 'desktop') return waDeepUrl(text);
+    if (platformOf(env) !== 'desktop') return waDeepUrl(text);
     return waUrl(text);
   }
 
-  // Buka share WhatsApp dari klik tombol.
-  // - Desktop: langsung wa.me.
-  // - Android (non-Firefox): intent; fallback wa.me ditangani
-  //   browser sendiri, jadi TIDAK ada timer JS (timer hanya bisa
-  //   membuka wa.me kedua kalinya setelah aplikasi kebuka).
-  // - iOS/mobile lain/Firefox Android: whatsapp:// lalu timer
-  //   singkat; bila halaman jadi hidden/pagehide (aplikasi
-  //   kebuka) fallback dibatalkan permanen — walau user balik ke
-  //   browser sebelum timer habis, wa.me tidak ikut kebuka.
-  //   Bila halaman tetap terlihat sampai timer habis, aplikasi
-  //   dianggap tidak ada/gagal dan wa.me dibuka. Timer yang
-  //   terlambat jauh (tab ter-throttle di background lalu user
-  //   balik) juga tidak membuka fallback: itu tanda aplikasi
+  // Fallback wa.me buat deeplink mobile. Jalur utama tombol di
+  // halaman BUKAN openWa: anchor href=whatsapp://send?text=…
+  // dinavigasikan browser sendiri dari tap user (gesture asli,
+  // user activation utuh — ini yang gagal di alpha.10, lihat
+  // catatan di atas), dan handler klik hanya memanggil
+  // armWaFallback() TANPA preventDefault. Arm memasang timer
+  // singkat + listener visibilitychange/pagehide:
+  // - halaman jadi hidden/pagehide (aplikasi kebuka) -> fallback
+  //   dibatalkan permanen, walau user balik ke browser sebelum
+  //   timer habis wa.me tidak ikut kebuka;
+  // - halaman tetap terlihat sampai timer habis -> aplikasi
+  //   dianggap tidak ada/gagal, wa.me dibuka;
+  // - timer terlambat jauh (tab ter-throttle di background lalu
+  //   user balik) -> tidak membuka fallback: itu tanda aplikasi
   //   sempat kebuka walau sinyal hidden terlewat.
-  // opts suntikan buat tes: {env, platform, navigate, document,
-  // window, setTimeout, clearTimeout, now, fallbackMs}.
+  // Hanya satu arm aktif: arm baru membatalkan arm lama, jadi
+  // tap beruntun tidak menumpuk timer/fallback dobel.
+  // opts suntikan buat tes: {navigate, document, window,
+  // setTimeout, clearTimeout, now, fallbackMs}.
   var FALLBACK_MS = 1500;
-  function openWa(text, opts) {
+  var activeArm = null;
+  function armWaFallback(text, opts) {
     opts = opts || {};
-    var platform = opts.platform || platformOf(opts.env);
+    if (activeArm) activeArm.cancel();
     var web = waUrl(text);
     var win = opts.window ||
       (typeof window !== 'undefined' ? window : null);
@@ -245,21 +241,6 @@
     var navigate = opts.navigate || function (url) {
       if (win && win.location) win.location.href = url;
     };
-    var noop = function () {};
-
-    if (platform === 'desktop') {
-      navigate(web);
-      return { platform: platform, mode: 'web', url: web,
-        fallbackUrl: web, cancel: noop };
-    }
-    if (platform === 'android' && !isFirefox(opts.env)) {
-      var intent = waIntentUrl(text);
-      navigate(intent);
-      return { platform: platform, mode: 'intent', url: intent,
-        fallbackUrl: web, cancel: noop };
-    }
-
-    var deep = waDeepUrl(text);
     var setT = opts.setTimeout || setTimeout;
     var clearT = opts.clearTimeout || clearTimeout;
     var now = opts.now || Date.now;
@@ -275,6 +256,7 @@
       if (win && win.removeEventListener) {
         win.removeEventListener('pagehide', onPageHide);
       }
+      if (activeArm === handle) activeArm = null;
     }
     function markOpened() {
       appOpened = true;
@@ -289,8 +271,26 @@
     }
     function onPageHide() { markOpened(); }
 
-    // Listener dipasang SEBELUM navigasi: pindah ke aplikasi bisa
-    // terjadi lebih cepat daripada baris berikutnya sempat jalan.
+    var handle = {
+      mode: 'armed', url: waDeepUrl(text), fallbackUrl: web,
+      cancel: function () {
+        if (timer !== null) clearT(timer);
+        timer = null;
+        cleanup();
+      },
+      // Navigasi deeplink ditolak sinkron (jalur openWa): langsung
+      // fallback sekarang, jangan tunggu timer.
+      failNow: function () {
+        if (timer !== null) clearT(timer);
+        timer = null;
+        cleanup();
+        navigate(web);
+      },
+    };
+
+    // Listener dipasang sebelum anchor sempat dinavigasikan
+    // browser: pindah ke aplikasi bisa lebih cepat daripada
+    // baris berikutnya sempat jalan.
     if (doc && doc.addEventListener) {
       doc.addEventListener('visibilitychange', onVisibility);
     }
@@ -305,23 +305,42 @@
       if (now() - startedAt > fallbackMs + 2500) return;
       navigate(web);
     }, fallbackMs);
+    activeArm = handle;
+    return handle;
+  }
 
+  // Buka share WhatsApp secara programatik (bukan jalur tombol
+  // halaman — tombol memakai href anchor + armWaFallback, lihat
+  // di atas). Desktop: langsung wa.me. Semua mobile termasuk
+  // Android: arm fallback lalu navigasi whatsapp://; penolakan
+  // sinkron langsung fallback wa.me tanpa menunggu timer.
+  // opts suntikan buat tes: {env, platform, navigate, document,
+  // window, setTimeout, clearTimeout, now, fallbackMs}.
+  function openWa(text, opts) {
+    opts = opts || {};
+    var platform = opts.platform || platformOf(opts.env);
+    var web = waUrl(text);
+    var win = opts.window ||
+      (typeof window !== 'undefined' ? window : null);
+    var navigate = opts.navigate || function (url) {
+      if (win && win.location) win.location.href = url;
+    };
+    var noop = function () {};
+
+    if (platform === 'desktop') {
+      navigate(web);
+      return { platform: platform, mode: 'web', url: web,
+        fallbackUrl: web, cancel: noop };
+    }
+    var deep = waDeepUrl(text);
+    var arm = armWaFallback(text, opts);
     try {
       navigate(deep);
     } catch (_) {
-      // Skema ditolak sinkron: langsung fallback, jangan tunggu.
-      if (timer !== null) clearT(timer);
-      timer = null;
-      cleanup();
-      navigate(web);
+      arm.failNow();
     }
     return { platform: platform, mode: 'app', url: deep,
-      fallbackUrl: web,
-      cancel: function () {
-        if (timer !== null) clearT(timer);
-        timer = null;
-        cleanup();
-      } };
+      fallbackUrl: web, cancel: arm.cancel };
   }
 
   return {
@@ -333,7 +352,7 @@
     waAggregateText: waAggregateText,
     waUrl: waUrl,
     waDeepUrl: waDeepUrl,
-    waIntentUrl: waIntentUrl,
+    armWaFallback: armWaFallback,
     platformOf: platformOf,
     waShareUrl: waShareUrl,
     openWa: openWa,

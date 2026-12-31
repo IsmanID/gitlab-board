@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.10';
+const VERSION = '0.9.0-alpha.11';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
@@ -202,7 +202,9 @@ self.addEventListener('notificationclick', (event) => {
   // divalidasi ulang — bukan URL mentah dari payload. Di HP coba
   // deeplink langsung ke aplikasi (whatsapp://send?text=…) biar
   // tidak mampir halaman perantara api.whatsapp.com; di desktop
-  // langsung wa.me (WhatsApp Web/desktop).
+  // langsung wa.me (WhatsApp Web/desktop). Jalur SW ini tidak
+  // berubah di alpha.11 (sudah whatsapp:// sejak alpha.10, bukan
+  // intent yang gagal di tombol halaman Sites).
   //
   // Batas jujur jalur SW: service worker tidak punya document,
   // jadi tidak ada pola visibilitychange/timer seperti tombol di

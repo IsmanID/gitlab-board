@@ -4,6 +4,47 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.11 — 2027-01-01
+
+Perbaikan deeplink WhatsApp Android: laporan user setelah
+alpha.10, di HP Android tombol Kirim WA "gak kebuka ke appnya".
+
+- **Diagnosis alpha.10:** jalur Android memakai intent berskema
+  `whatsapp` tanpa `action`/`category`/`package`, dan kliknya
+  diintersep `preventDefault()` lalu dinavigasikan ulang lewat
+  JS. Kombinasi itu rapuh di Chrome/PWA Android — intent tanpa
+  action `VIEW` + category `BROWSABLE` tidak selalu cocok
+  dengan intent-filter WhatsApp, dan navigasi intent dari
+  script (bukan anchor yang benar-benar ditap) bisa kehilangan
+  user activation sehingga browser menolak/mendiamkannya.
+- **Halaman Sites:** jalur intent dibuang total (bukan
+  ditambal). Semua mobile — Android termasuk PWA/Chrome dan
+  Firefox, iOS, mobile lain — kini href anchor langsung
+  `whatsapp://send?text=…` ter-encode yang dinavigasikan
+  browser sendiri dari tap user; handler klik **tidak**
+  `preventDefault` dan tidak navigasi ulang, hanya memasang
+  fallback `wa.me` via timer 1,5 detik + visibilitychange/
+  pagehide (`GbWa.armWaFallback`, satu arm aktif) yang batal
+  permanen begitu aplikasi kebuka dan hanya jalan bila halaman
+  tetap terlihat. Tanpa mengunci package tertentu, jadi
+  WhatsApp Business penangan skema `whatsapp` ikut bisa kebuka
+  (mengunci package WhatsApp biasa akan menutup jalan
+  Business). Desktop tetap `wa.me/?text=…` tab baru; kalimat +
+  encoding tidak berubah. `openWa` programatik disamakan:
+  Android = `whatsapp://` + timer fallback seperti iOS.
+- **Push notification:** tidak berubah — tombol Kirim WA di
+  service worker sudah `whatsapp://send?text=…` sejak alpha.10
+  (bukan intent yang gagal) dengan fallback `wa.me` bila
+  `clients.openWindow` menolak/null; batas jujur SW sama.
+- Tes: href Android/Firefox/iOS persis `whatsapp://send?text=`
+  ter-encode dan `waIntentUrl` sudah tidak ada, `openWa`
+  Android deeplink + fallback timer + batal saat hidden,
+  `armWaFallback` tidak menavigasi sendiri + fallback hanya
+  bila aplikasi tidak kebuka + tap beruntun satu timer,
+  handler klik Sites tanpa `preventDefault`/`openWa`, tidak ada
+  skema intent / URL aktif `api.whatsapp.com` di aset publik.
+  Verifikasi penentu tetap tes user di HP Android asli.
+
 ## v0.9.0-alpha.10 — 2027-01-01
 
 Tombol Kirim WA langsung deeplink ke aplikasi WhatsApp di HP,

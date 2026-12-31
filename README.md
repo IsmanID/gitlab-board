@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.10-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.11-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -307,14 +307,17 @@ buat data lengkap dari dalam situs:
   bawah).
 - **Tombol Kirim WA di tiap kartu** (termasuk situs nonaktif):
   di HP membuka **langsung aplikasi WhatsApp** tanpa halaman
-  perantara `api.whatsapp.com` — Android lewat intent berskema
-  `whatsapp` dengan fallback `wa.me` bawaan browser bila
-  aplikasinya tidak ada (Firefox Android: `whatsapp://send?text=…`
-  + fallback timer), iOS/mobile lain lewat
-  `whatsapp://send?text=…` dengan fallback `wa.me` setelah jeda
-  singkat bila aplikasi tidak kebuka (pola
-  visibilitychange/pagehide + timeout, jadi `wa.me` tidak ikut
-  kebuka bila aplikasi berhasil terbuka); di desktop membuka
+  perantara `api.whatsapp.com` — semua mobile (Android termasuk
+  PWA/Chrome dan Firefox, iOS, mobile lain) lewat href anchor
+  `whatsapp://send?text=…` yang dinavigasikan browser sendiri
+  dari tap user (klik tidak diintersep JS, supaya gesture/user
+  activation utuh; jalur intent + navigasi script alpha.10
+  terbukti tidak membuka aplikasi di HP Android), dengan
+  fallback `wa.me` setelah jeda singkat hanya bila aplikasi
+  tidak kebuka (pola visibilitychange/pagehide + timeout, jadi
+  `wa.me` tidak ikut kebuka bila aplikasi berhasil terbuka;
+  tanpa mengunci package, jadi WhatsApp Business penangan skema
+  `whatsapp` ikut bisa kebuka); di desktop membuka
   `wa.me/?text=…` di tab baru (WhatsApp Web/desktop). Kalimat
   alert singkatnya sudah terisi dari status terakhir — mis.
   "⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. Tolong dicek ya.",
