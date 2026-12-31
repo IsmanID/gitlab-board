@@ -6,15 +6,16 @@
 //
 // Kalimatnya SATU kalimat pendek bahasa Indonesia, hanya memuat
 // domain + status + jam cek WIB — tidak ada token/data sensitif.
-// Tombolnya membuka share WhatsApp: di HP langsung deeplink ke
-// aplikasi (semua mobile, termasuk Android: href anchor
-// whatsapp://send?text=… apa adanya dari tap user + fallback
-// wa.me via timer/visibilitychange bila aplikasi tidak kebuka),
-// di desktop wa.me/?text=… (WhatsApp Web/desktop) — tanpa
-// halaman perantara
-// api.whatsapp.com. User tetap memilih penerima/grup dan menekan
-// kirim sendiri di WhatsApp, jadi ini forward manual, bukan
-// kirim otomatis.
+// Tombolnya membuka share WhatsApp langsung ke aplikasi di HP:
+// Android Chrome/PWA lewat intent URI lengkap sebagai href
+// anchor apa adanya dari tap user, Firefox Android + iOS/mobile
+// lain lewat deeplink whatsapp://send?text=…, keduanya dengan
+// fallback wa.me (browser_fallback_url di intent + timer/
+// visibilitychange) bila aplikasi tidak kebuka; di desktop
+// wa.me/?text=… (WhatsApp Web/desktop) — tanpa halaman
+// perantara api.whatsapp.com. User tetap memilih penerima/grup
+// dan menekan kirim sendiri di WhatsApp, jadi ini forward
+// manual, bukan kirim otomatis.
 (function (root, factory) {
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) {
@@ -151,26 +152,60 @@
 
   // Deeplink langsung ke aplikasi WhatsApp (skema kustom): tanpa
   // halaman perantara api.whatsapp.com/wa.me, aplikasi langsung
-  // membuka pemilih penerima/grup dengan teks terisi.
+  // membuka pemilih penerima/grup dengan teks terisi. Dipakai
+  // Firefox Android + iOS/mobile lain.
   function waDeepUrl(text) {
     return 'whatsapp://send?text=' +
       encodeURIComponent(clean(text, MAX_WA_TEXT));
   }
 
-  // CATATAN alpha.10 -> alpha.11 (terbukti di HP Android user:
-  // "gak kebuka ke appnya"): jalur Android alpha.10 memakai
-  // intent berskema whatsapp TANPA action/category/package, dan
-  // kliknya diintersep preventDefault() lalu dinavigasikan ulang
-  // lewat JS. Kombinasi itu rapuh di Chrome/PWA Android: intent
-  // tanpa action VIEW + category BROWSABLE tidak selalu cocok
-  // dengan intent-filter WhatsApp, dan navigasi intent dari
-  // script (bukan anchor yang benar-benar ditap) bisa kehilangan
-  // user activation sehingga browser menolak/mendiamkannya.
-  // Makanya alpha.11 TIDAK memakai intent sama sekali: href
-  // anchor langsung whatsapp://send?text=… — skema yang
-  // didaftarkan WhatsApp biasa maupun Business, tanpa mengunci
-  // package tertentu yang akan menutup jalan WhatsApp Business
-  // — klik tidak diintersep, JS hanya memasang timer fallback.
+  // Intent URI lengkap buat Android Chrome/PWA: action VIEW +
+  // category BROWSABLE + package WhatsApp biasa eksplisit, dan
+  // S.browser_fallback_url=wa.me ter-encode supaya Chrome
+  // sendiri yang membuka wa.me bila aplikasinya tidak ada.
+  // KONSEKUENSI package terkunci com.whatsapp: WhatsApp
+  // Business (com.whatsapp.w4b) TIDAK ikut kebuka lewat jalur
+  // ini — HP yang hanya punya Business jatuh ke fallback wa.me.
+  // Itu harga yang diterima demi intent yang benar-benar cocok
+  // dengan intent-filter WhatsApp biasa (lihat catatan di
+  // bawah); Firefox Android/iOS tetap whatsapp:// tanpa kunci
+  // package, di sana Business masih bisa jadi penangan skema.
+  function waIntentUrl(text) {
+    return 'intent://send?text=' +
+      encodeURIComponent(clean(text, MAX_WA_TEXT)) +
+      '#Intent;scheme=whatsapp' +
+      ';action=android.intent.action.VIEW' +
+      ';category=android.intent.category.BROWSABLE' +
+      ';package=com.whatsapp' +
+      ';S.browser_fallback_url=' + encodeURIComponent(waUrl(text)) +
+      ';end';
+  }
+
+  // CATATAN alpha.10 -> alpha.11 -> alpha.12 (dua-duanya
+  // terbukti gagal di HP Android user):
+  // - alpha.10: intent berskema whatsapp TANPA
+  //   action/category/package, dan kliknya diintersep
+  //   preventDefault() lalu dinavigasikan ulang lewat JS.
+  //   "Gak kebuka ke appnya" — intent setengah tidak selalu
+  //   cocok dengan intent-filter WhatsApp, dan navigasi dari
+  //   script bisa kehilangan user activation.
+  // - alpha.11: href anchor langsung whatsapp://send?text=…
+  //   tanpa intersep. Tap Kirim WA malah membuka tab browser
+  //   blank ber-URL whatsapp://send?text=… (screenshot user),
+  //   aplikasi tidak kebuka dan fallback timer ikut mati
+  //   (halaman asal kehilangan fokus ke tab blank itu).
+  //   Chrome/PWA Android ternyata tidak menyerahkan skema
+  //   kustom whatsapp:// dari anchor ke aplikasi seperti yang
+  //   diharapkan.
+  // - alpha.12: intent URI LENGKAP (waIntentUrl di atas)
+  //   sebagai href anchor langsung dari tap user, tetap TANPA
+  //   preventDefault/navigasi script. Bedanya dari alpha.10:
+  //   intent-nya lengkap (VIEW + BROWSABLE + package +
+  //   browser_fallback_url) dan yang menavigasikan browser
+  //   sendiri dari gesture asli. Bedanya dari alpha.11: bukan
+  //   skema whatsapp:// polos yang jadi tab blank, melainkan
+  //   intent eksplisit yang memang jalur resmi Chrome Android
+  //   buat membuka aplikasi dari web.
 
   // Deteksi platform dari navigator (atau env suntikan buat tes:
   // {userAgent, userAgentData:{mobile,platform}, maxTouchPoints}).
@@ -200,21 +235,41 @@
     return 'desktop';
   }
 
-  // URL yang dipasang sebagai href tombol per platform: SEMUA
-  // mobile (Android termasuk Firefox, iOS, mobile lain) deeplink
-  // whatsapp:// langsung di anchor — tap user sendiri yang
-  // menavigasikannya, tanpa intersep JS. Desktop wa.me.
+  // Firefox Android tidak menangani intent:// seandal Chrome
+  // (skema intent itu jalur Chrome), jadi Android ber-UA
+  // Firefox tetap deeplink whatsapp:// + timer fallback.
+  // Android lain (Chrome, PWA Chrome, browser Chromium lain)
+  // memakai intent lengkap.
+  function isFirefoxAndroid(env) {
+    var nav = env || (typeof navigator !== 'undefined' ? navigator : null);
+    if (!nav) return false;
+    var ua = String(nav.userAgent || '');
+    return /Android/i.test(ua) && /Firefox\//i.test(ua);
+  }
+
+  // URL yang dipasang sebagai href tombol per platform, selalu
+  // dinavigasikan browser sendiri dari tap user tanpa intersep
+  // JS: Android Chrome/PWA intent lengkap, Firefox Android +
+  // iOS/mobile lain deeplink whatsapp://, desktop wa.me.
   function waShareUrl(text, env) {
-    if (platformOf(env) !== 'desktop') return waDeepUrl(text);
+    var platform = platformOf(env);
+    if (platform === 'android' && !isFirefoxAndroid(env)) {
+      return waIntentUrl(text);
+    }
+    if (platform !== 'desktop') return waDeepUrl(text);
     return waUrl(text);
   }
 
-  // Fallback wa.me buat deeplink mobile. Jalur utama tombol di
-  // halaman BUKAN openWa: anchor href=whatsapp://send?text=…
-  // dinavigasikan browser sendiri dari tap user (gesture asli,
-  // user activation utuh — ini yang gagal di alpha.10, lihat
-  // catatan di atas), dan handler klik hanya memanggil
-  // armWaFallback() TANPA preventDefault. Arm memasang timer
+  // Fallback wa.me buat deeplink/intent mobile. Jalur utama
+  // tombol di halaman BUKAN openWa: href anchor (intent
+  // lengkap di Android Chrome/PWA, whatsapp:// di Firefox
+  // Android/iOS) dinavigasikan browser sendiri dari tap user
+  // (gesture asli, user activation utuh — ini yang gagal di
+  // alpha.10, lihat catatan di atas), dan handler klik hanya
+  // memanggil armWaFallback() TANPA preventDefault. Di jalur
+  // intent, browser_fallback_url sudah menangani aplikasi
+  // tidak ada; timer ini jaring pengaman terakhir bila intent
+  // diam saja dan halaman tetap terlihat. Arm memasang timer
   // singkat + listener visibilitychange/pagehide:
   // - halaman jadi hidden/pagehide (aplikasi kebuka) -> fallback
   //   dibatalkan permanen, walau user balik ke browser sebelum
@@ -272,7 +327,8 @@
     function onPageHide() { markOpened(); }
 
     var handle = {
-      mode: 'armed', url: waDeepUrl(text), fallbackUrl: web,
+      mode: 'armed', url: waShareUrl(text, opts.env),
+      fallbackUrl: web,
       cancel: function () {
         if (timer !== null) clearT(timer);
         timer = null;
@@ -311,9 +367,11 @@
 
   // Buka share WhatsApp secara programatik (bukan jalur tombol
   // halaman — tombol memakai href anchor + armWaFallback, lihat
-  // di atas). Desktop: langsung wa.me. Semua mobile termasuk
-  // Android: arm fallback lalu navigasi whatsapp://; penolakan
-  // sinkron langsung fallback wa.me tanpa menunggu timer.
+  // di atas). Desktop: langsung wa.me. Mobile: arm fallback
+  // lalu navigasi URL per platform yang sama dengan href tombol
+  // (Android Chrome/PWA intent lengkap, Firefox Android/iOS
+  // whatsapp://); penolakan sinkron langsung fallback wa.me
+  // tanpa menunggu timer.
   // opts suntikan buat tes: {env, platform, navigate, document,
   // window, setTimeout, clearTimeout, now, fallbackMs}.
   function openWa(text, opts) {
@@ -332,7 +390,8 @@
       return { platform: platform, mode: 'web', url: web,
         fallbackUrl: web, cancel: noop };
     }
-    var deep = waDeepUrl(text);
+    var deep = platform === 'android' && !isFirefoxAndroid(opts.env)
+      ? waIntentUrl(text) : waDeepUrl(text);
     var arm = armWaFallback(text, opts);
     try {
       navigate(deep);
@@ -352,6 +411,8 @@
     waAggregateText: waAggregateText,
     waUrl: waUrl,
     waDeepUrl: waDeepUrl,
+    waIntentUrl: waIntentUrl,
+    isFirefoxAndroid: isFirefoxAndroid,
     armWaFallback: armWaFallback,
     platformOf: platformOf,
     waShareUrl: waShareUrl,

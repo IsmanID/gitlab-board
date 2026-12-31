@@ -2109,15 +2109,19 @@ function agentLine(s){
 /* Tombol "Kirim WA" tiap kartu situs (termasuk nonaktif): membuka
    share WhatsApp dengan kalimat alert singkat dari status terakhir
    (public/wa.js, pembentuk yang sama dengan push notification).
-   Di HP href anchor langsung whatsapp://send?text=… (Android,
-   iOS, mobile lain sama) dan tap user sendiri yang
-   menavigasikannya — TIDAK diintersep preventDefault/openWa,
-   karena jalur intent + navigasi script alpha.10 terbukti tidak
-   membuka aplikasi di HP Android user (gesture/user activation
-   putus). JS hanya memasang fallback wa.me via
-   timer/visibilitychange (GbWa.armWaFallback) bila aplikasi
-   tidak kebuka. Tanpa halaman perantara api.whatsapp.com.
-   Di desktop wa.me di tab baru (WhatsApp Web/desktop).
+   Href anchor per platform (GbWa.waShareUrl) dinavigasikan tap
+   user sendiri — TIDAK diintersep preventDefault/openWa:
+   Android Chrome/PWA intent URI lengkap (VIEW + BROWSABLE +
+   package com.whatsapp + browser_fallback_url wa.me; WhatsApp
+   Business tidak ikut kebuka dari jalur ini), Firefox Android +
+   iOS/mobile lain deeplink whatsapp://send?text=…. Dua jalur
+   sebelumnya terbukti gagal di HP Android user: alpha.10 intent
+   setengah + navigasi script tidak membuka aplikasi, alpha.11
+   whatsapp:// polos malah jadi tab browser blank. JS hanya
+   memasang fallback wa.me via timer/visibilitychange
+   (GbWa.armWaFallback) bila aplikasi tidak kebuka. Tanpa halaman
+   perantara api.whatsapp.com. Di desktop wa.me di tab baru
+   (WhatsApp Web/desktop).
    User memilih penerima/grup lalu menekan kirim di WhatsApp —
    forward manual, bukan kirim otomatis. Hasil probe versi lama
    tidak dipercaya, jadi kalimatnya "belum ada hasil cek". */
@@ -2135,10 +2139,10 @@ function waButton(s, oldProbe){
   const platform = window.GbWa ? GbWa.platformOf() : 'desktop';
   const href = window.GbWa ? GbWa.waShareUrl(text)
     : 'https://wa.me/?text=' + encodeURIComponent(text);
-  // Mobile: href whatsapp:// tanpa target=_blank (tab kosong sisa
-  // tidak ditinggalkan); kliknya TIDAK diintersep, handler di
-  // bawah hanya memasang timer fallback. Desktop: wa.me tab baru
-  // seperti sebelumnya.
+  // Mobile: href intent/whatsapp:// tanpa target=_blank (tab
+  // kosong sisa tidak ditinggalkan — itu gejala gagal alpha.11);
+  // kliknya TIDAK diintersep, handler di bawah hanya memasang
+  // timer fallback. Desktop: wa.me tab baru seperti sebelumnya.
   const target = platform === 'desktop'
     ? ' target="_blank" rel="noopener"' : '';
   return '<a class="mini wa" href="' + esc(href) + '"' + target + ' ' +
@@ -2148,13 +2152,14 @@ function waButton(s, oldProbe){
     WA_ICON + 'Kirim WA</a>';
 }
 /* Klik Kirim WA di HP: JANGAN preventDefault dan jangan navigasi
-   ulang lewat JS — anchor href=whatsapp://send?text=… harus
+   ulang lewat JS — href anchor (intent lengkap di Android
+   Chrome/PWA, whatsapp:// di Firefox Android/iOS) harus
    dinavigasikan browser sendiri dari tap user supaya gesture/
-   user activation utuh (jalur intersep + intent alpha.10 tidak
-   membuka aplikasi di Android). Handler ini hanya memasang
-   fallback wa.me (timer + visibilitychange/pagehide, batal
-   permanen begitu aplikasi kebuka). Desktop dibiarkan default
-   (wa.me tab baru), begitu juga klik bermodifier/klik tengah. */
+   user activation utuh (jalur intersep alpha.10 tidak membuka
+   aplikasi di Android). Handler ini hanya memasang fallback
+   wa.me (timer + visibilitychange/pagehide, batal permanen
+   begitu aplikasi kebuka). Desktop dibiarkan default (wa.me tab
+   baru), begitu juga klik bermodifier/klik tengah. */
 document.addEventListener('click', e => {
   const a = e.target && e.target.closest
     ? e.target.closest('a[data-wa-text]') : null;

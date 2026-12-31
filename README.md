@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.11-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.12-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -194,19 +194,21 @@ ringkas, maks 3 domain disebut) + **Lihat Sites**; pipeline gagal:
 **Lihat Pipeline** (board) + **Summary**; ringkasan pipeline:
 **Summary** + board; notifikasi tes: **Kirim WA** + **Lihat Sites**
 sebagai contoh (teks WA-nya bilang itu contoh). Tombol **Kirim WA**
-di HP membuka **langsung aplikasi WhatsApp** (deeplink
-`whatsapp://send?text=…`, tanpa halaman perantara
-`api.whatsapp.com`) dengan kalimat alert singkat terisi otomatis —
-tinggal pilih penerima/grup lalu tekan kirim di WhatsApp, jadi
-tetap forward manual, bukan kirim otomatis. Di desktop tombolnya
-membuka `wa.me` (WhatsApp Web/desktop). Bila browser menolak
-deeplink dari service worker (`clients.openWindow` menolak /
-mengembalikan null untuk skema kustom), tombolnya fallback ke
-`wa.me`; batas jujurnya, service worker tidak bisa tahu WhatsApp
-terinstall atau tidak dan tidak punya pola timer/visibility
-seperti tombol di halaman Sites, jadi bila browser menerima
-skema tapi aplikasinya tidak ada, perilaku akhir di tangan
-Android/browser. Klik tombol lain membuka/fokus halamannya; klik
+di HP membuka **langsung aplikasi WhatsApp** tanpa halaman
+perantara `api.whatsapp.com` — di Android lewat intent URI
+lengkap (action `VIEW` + category `BROWSABLE` + package
+`com.whatsapp` + `browser_fallback_url` ke `wa.me`; konsekuensi
+package terkunci ini: WhatsApp Business tidak ikut kebuka dari
+Android, jatuh ke `wa.me`), di HP lain lewat deeplink
+`whatsapp://send?text=…` — dengan kalimat alert singkat terisi
+otomatis, tinggal pilih penerima/grup lalu tekan kirim di
+WhatsApp, jadi tetap forward manual, bukan kirim otomatis. Di
+desktop tombolnya membuka `wa.me` (WhatsApp Web/desktop). Bila
+browser menolak intent/deeplink dari service worker
+(`clients.openWindow` menolak / mengembalikan null), tombolnya
+fallback ke `wa.me`; batas jujurnya, service worker tidak bisa
+tahu WhatsApp terinstall atau tidak dan tidak punya pola
+timer/visibility seperti tombol di halaman Sites. Klik tombol lain membuka/fokus halamannya; klik
 badan notifikasi tetap membuka halaman terkait seperti
 sebelumnya. Di lockscreen Android tombol kadang baru muncul
 setelah notifikasi di-expand (tarik ke bawah / tap panah), dan
@@ -307,17 +309,22 @@ buat data lengkap dari dalam situs:
   bawah).
 - **Tombol Kirim WA di tiap kartu** (termasuk situs nonaktif):
   di HP membuka **langsung aplikasi WhatsApp** tanpa halaman
-  perantara `api.whatsapp.com` — semua mobile (Android termasuk
-  PWA/Chrome dan Firefox, iOS, mobile lain) lewat href anchor
-  `whatsapp://send?text=…` yang dinavigasikan browser sendiri
-  dari tap user (klik tidak diintersep JS, supaya gesture/user
-  activation utuh; jalur intent + navigasi script alpha.10
-  terbukti tidak membuka aplikasi di HP Android), dengan
+  perantara `api.whatsapp.com` — href anchor dinavigasikan
+  browser sendiri dari tap user (klik tidak diintersep JS,
+  supaya gesture/user activation utuh): Android Chrome/PWA
+  lewat intent URI lengkap (action `VIEW` + category
+  `BROWSABLE` + package `com.whatsapp` +
+  `browser_fallback_url` ke `wa.me`; konsekuensinya WhatsApp
+  Business tidak ikut kebuka dari jalur Android ini, HP yang
+  hanya punya Business jatuh ke `wa.me`), Firefox Android +
+  iOS/mobile lain lewat deeplink `whatsapp://send?text=…`
+  (di sana Business masih bisa jadi penangan skema), dengan
   fallback `wa.me` setelah jeda singkat hanya bila aplikasi
   tidak kebuka (pola visibilitychange/pagehide + timeout, jadi
-  `wa.me` tidak ikut kebuka bila aplikasi berhasil terbuka;
-  tanpa mengunci package, jadi WhatsApp Business penangan skema
-  `whatsapp` ikut bisa kebuka); di desktop membuka
+  `wa.me` tidak ikut kebuka bila aplikasi berhasil terbuka);
+  dua jalur sebelumnya terbukti gagal di HP Android (alpha.10
+  intent setengah + navigasi script, alpha.11 `whatsapp://`
+  polos jadi tab blank); di desktop membuka
   `wa.me/?text=…` di tab baru (WhatsApp Web/desktop). Kalimat
   alert singkatnya sudah terisi dari status terakhir — mis.
   "⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. Tolong dicek ya.",

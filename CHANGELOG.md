@@ -4,6 +4,51 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.12 — 2027-01-01
+
+Perbaikan deeplink WhatsApp Android percobaan ketiga: laporan
+user setelah alpha.11 (screenshot HP), tap Kirim WA membuka tab
+browser blank ber-URL `whatsapp://send?text=…`, aplikasi tidak
+kebuka, fallback timer ikut mati.
+
+- **Diagnosis dua kegagalan sebelumnya:** alpha.10 intent
+  berskema `whatsapp` tanpa `action`/`category`/`package` +
+  klik diintersep `preventDefault()` lalu dinavigasikan ulang
+  lewat JS (intent setengah + user activation putus); alpha.11
+  href anchor `whatsapp://send?text=…` polos tanpa intersep
+  (Chrome/PWA Android malah menavigasikannya jadi tab blank,
+  bukan menyerahkannya ke aplikasi).
+- **Halaman Sites:** Android Chrome/PWA kini href anchor
+  **intent URI lengkap** yang dinavigasikan browser sendiri
+  dari tap user, tetap tanpa `preventDefault`:
+  `intent://send?text=<ter-encode>#Intent;scheme=whatsapp;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.whatsapp;S.browser_fallback_url=<wa.me ter-encode>;end`.
+  Bila WhatsApp tidak terinstall, Chrome sendiri membuka
+  fallback `wa.me`-nya. **Konsekuensi package terkunci
+  `com.whatsapp`: WhatsApp Business tidak ikut kebuka dari
+  jalur Android ini** — HP yang hanya punya Business jatuh ke
+  `wa.me`. Firefox Android (tidak menangani `intent://`
+  seandal Chrome) + iOS/mobile lain tetap
+  `whatsapp://send?text=…` + fallback `wa.me` via timer 1,5
+  detik + visibilitychange/pagehide, yang juga tetap dipasang
+  di jalur intent sebagai jaring pengaman terakhir bila intent
+  diam saja. Desktop tetap `wa.me/?text=…` tab baru; kalimat +
+  encoding tidak berubah.
+- **Push notification:** tombol Kirim WA di service worker kini
+  `clients.openWindow` intent lengkap yang sama bila UA
+  Android, fallback `wa.me` bila ditolak/null; HP lain tetap
+  `whatsapp://`, desktop `wa.me`. Batas jujur SW sama (tidak
+  ada timer/visibility, tidak tahu WhatsApp terinstall).
+- Tes: href per platform persis (Android Chrome intent lengkap
+  termasuk `browser_fallback_url` ter-encode, Firefox Android/
+  iOS `whatsapp://`, desktop `wa.me`), `openWa` Android intent
+  + timer fallback + batal saat hidden, `armWaFallback` tidak
+  menavigasi sendiri, handler klik Sites tanpa
+  `preventDefault`/`openWa`, SW Android intent + fallback
+  ditolak/null + non-Android `whatsapp://` + desktop `wa.me`,
+  tidak ada URL aktif `api.whatsapp.com` di aset publik,
+  harness mobile 390 tanpa overflow. Verifikasi penentu tetap
+  tes user di HP Android asli.
+
 ## v0.9.0-alpha.11 — 2027-01-01
 
 Perbaikan deeplink WhatsApp Android: laporan user setelah
