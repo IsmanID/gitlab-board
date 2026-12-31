@@ -1,13 +1,16 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.7-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.8-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
 Papan monitoring GitLab self-hosted + monitoring situs, satu layar:
 
 - Status pipeline terakhir + tiap job per project (live), tab per grup,
-  filter multi-status, dan CTA browse/download artifact per job
+  filter multi-status, dan CTA browse/download artifact per job —
+  tiga view mode: **Grid**, **Tabel**, dan **3D kota project**
+  (menara isometrik bertekstur: tinggi = aktivitas pipeline 30 hari,
+  warna/material = status, grup = distrik; lihat bagian View 3D)
 - Siapa terakhir commit, kapan, dan pesan commit-nya
 - Report aktivitas grafik per hari/minggu/bulan: commit dan pipeline
   sukses vs gagal, kontributor teraktif, success rate, project basi
@@ -49,6 +52,11 @@ bukan data produksi.
 
 ![Board](docs/screenshots/board-desktop.png)
 
+**Board view 3D** — kota project: menara bertekstur prosedural,
+tinggi dari aktivitas pipeline 30 hari, warna dari status terakhir:
+
+![Board 3D](docs/screenshots/city3d-desktop.png)
+
 **Report** — aktivitas commit/pipeline per hari/minggu/bulan:
 
 ![Report](docs/screenshots/report-desktop.png)
@@ -65,6 +73,44 @@ terinstall, dengan bar install fixed di atas dan kartu notifikasi
 push di bawah:
 
 ![Summary mobile](docs/screenshots/summary-mobile.png)
+
+## View 3D — kota project
+
+Toggle **Grid | Tabel | 3D** di toolbar Board (pilihan tersimpan di
+`localStorage`). Di view 3D tiap project jadi menara isometrik di
+distrik grupnya, digambar SVG prosedural murni — tanpa library 3D
+(Three.js dkk), tanpa aset eksternal, tanpa function Vercel baru.
+
+- **Tinggi menara = aktivitas pipeline 30 hari terakhir** per project
+  dari GitLab API (semua branch, skala akar biar project kecil tetap
+  kelihatan), diambil lewat `/api/board?activity=1` — numpang endpoint
+  board biar tetap dalam batas 12 functions Hobby. Satu request per
+  project, total dari header `x-total` GitLab; kalau header itu tidak
+  ada, fallback menghitung halaman dengan cap **3 halaman × 100**
+  pipeline per project dan angkanya ditandai `≥`. Cache aktivitas
+  **1 jam** (server + CDN), keterangan waktu diperbarui tampil di
+  bawah kota. Kalau data aktivitas gagal diambil, tinggi menara
+  seragam sementara dan keterangannya bilang begitu — warna status
+  tetap asli.
+- **Material/tekstur per status** (prinsip material apple_design:
+  highlight tepi atas + diagonal kaca, shading tiga sisi satu sumber
+  cahaya, legenda translusen blur, label solid kontras): sukses =
+  kaca hijau terang, jendela menyala hangat (deterministik dari nama
+  project, kepadatan mengikuti aktivitas); gagal = fasad merah kusam,
+  jendela gelap, retak + asap halus; running = biru dengan garis
+  cahaya naik; pending = amber; canceled/skipped = slate kusam;
+  belum ada pipeline = fondasi beton bergaris konstruksi + crane
+  kecil. Atap berdetail per tinggi: antena + lampu merah berkedip
+  untuk menara tertinggi, unit AC, helipad untuk project besar
+  (≥80 pipeline/30 hari). Tanah distrik bertekstur jalan grid +
+  trotoar, bayangan lembut per menara, langit gradien mengikuti tema
+  board.
+- Filter grup/status yang sama bekerja di 3D, label menara
+  anti-tabrakan otomatis, tap/klik menara (atau Tab + Enter, panah
+  kiri/kanan pindah menara) membuka panel detail + penanda terpilih.
+  Di mobile kota bisa digeser horizontal di dalam kartu dan panel
+  detail pindah ke bawah; `prefers-reduced-motion` mematikan garis
+  cahaya, asap, dan kedip beacon.
 
 ## PWA / install di Android
 

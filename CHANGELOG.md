@@ -4,6 +4,64 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.8 — 2026-12-31
+
+View mode 3D kota project di Board, dengan tekstur menara prosedural.
+
+- **Toggle Grid | Tabel | 3D** di toolbar Board, tersimpan di
+  `localStorage` (`gb-view`); filter grup/status yang sama bekerja di
+  ketiganya. View 3D menggambar kota isometrik SVG murni — tanpa
+  library 3D, tanpa aset eksternal, tanpa dependency, dan tanpa
+  function Vercel baru (tetap dalam batas 12 Hobby): tiap project
+  jadi menara, grup jadi distrik berlabel, legenda status + skala
+  tinggi, label menara anti-tabrakan otomatis.
+- **Tekstur/material menara prosedural** mengikuti prinsip material
+  apple_design (highlight tepi atas + diagonal kaca = cahaya
+  menyentuh material, shading tiga sisi konsisten satu sumber
+  cahaya, legenda translusen `backdrop-filter` blur, label + panel
+  detail solid kontras biar tetap terbaca di atas kota yang ramai,
+  `prefers-reduced-transparency` membuat legenda solid): fasad
+  berjendela per lantai dengan sebagian menyala hangat —
+  deterministik dari path project (tidak berubah antar-render),
+  kepadatan nyala mengikuti aktivitas. Sukses = kaca hijau terang;
+  gagal = fasad merah kusam + jendela gelap + retak + asap halus;
+  running = biru + garis cahaya bergerak naik; pending = amber;
+  canceled/skipped = slate kusam; belum ada pipeline = fondasi beton
+  bergaris konstruksi + hatch + crane kecil (maks 2 per distrik).
+  Atap: parapet + tepi highlight, antena + lampu merah berkedip
+  untuk menara tertinggi, unit AC untuk menara tinggi, helipad untuk
+  project besar (≥80 pipeline/30 hari). Tanah distrik bertekstur
+  jalan grid + garis tengah + trotoar, pohon di petak kosong,
+  bayangan tanah lembut per menara, langit gradien + awan + matahari
+  mengikuti tema board. Jendela digabung jadi dua `<path>` per menara
+  (menyala + gelap) biar render 16–30 menara tetap ringan.
+- **Tinggi menara = aktivitas pipeline 30 hari asli** per project
+  dari GitLab API (semua branch, `updated_after` 30 hari, skala akar)
+  lewat `/api/board?activity=1` yang numpang endpoint board. Satu
+  request per project memakai header `x-total`; fallback tanpa header
+  itu menghitung halaman dengan cap yang dinyatakan: **3 halaman ×
+  100** pipeline per project, project yang kena cap ditandai `≥` di
+  UI. Cache aktivitas **1 jam** (server + CDN `s-maxage=3600`),
+  keterangan "data aktivitas diperbarui HH.MM · cache 1 jam" tampil
+  di bawah kota. Gagal ambil aktivitas = tinggi menara seragam +
+  keterangan jujur di kota (warna status tetap asli); satu project
+  gagal tidak menggagalkan kota (tingginya saja yang seragam).
+- **Interaksi:** tap/klik menara membuka panel detail (status,
+  branch, pipeline, job, aktivitas 30 hari, commit terakhir, tombol
+  Buka pipeline/project asli) + cincin penanda terpilih; default
+  terpilih project gagal pertama. Keyboard: Tab ke menara, Enter/
+  Spasi memilih, panah kiri/kanan pindah menara, fokus dipertahankan
+  saat auto-refresh. Mobile: kota geser horizontal di dalam kartu,
+  panel di bawah, tanpa overflow halaman.
+  `prefers-reduced-motion` mematikan garis cahaya running, asap, dan
+  kedip beacon (status tetap terbaca dari warna + label).
+- **Mock** diperluas jadi 15 project (termasuk 2 belum ada pipeline)
+  + aktivitas contoh per project, screenshot kota 3D masuk README.
+  Harness browser mock (desktop 1440 + mobile 390): klik menara,
+  filter status/grup, keyboard, reduced-motion, dan fallback
+  aktivitas gagal terverifikasi; `npm test` 21 test lulus (4 baru
+  soal payload aktivitas + cap + cache 1 jam).
+
 ## v0.9.0-alpha.7 — 2026-12-31
 
 Tombol aksi kontekstual di push notification.

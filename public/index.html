@@ -247,6 +247,119 @@
   .ago{color:var(--faint);font-size:12px}
   .art-link{display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:12.5px;margin-left:8px}
 
+  /* ---------- kota 3D (view mode Board) ----------
+     Material mengikuti prinsip apple_design §12: lapisan fungsional
+     translusen (legenda blur di atas kota), tepi atas terang = cahaya
+     menyentuh material, berat material = hierarki (menara solid,
+     legenda ringan), teks di atas material tetap kontras tinggi
+     (vibrancy). Tekstur menara prosedural SVG: jendela deterministik,
+     highlight diagonal kaca, retak/asap gagal, garis cahaya running,
+     fondasi beton + crane. Tanpa library 3D, tanpa aset eksternal. */
+  .city-wrap{display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:14px;
+    margin-top:16px;align-items:start;animation:page-in .3s var(--ease-out)}
+  .city-card{background:linear-gradient(180deg,#e9eff9 0%,#f3f6fb 52%,#eceff4 100%);
+    border:1px solid var(--border);border-radius:var(--r);
+    box-shadow:var(--shadow-sm);overflow:hidden;min-width:0}
+  .city-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 16px 4px}
+  .city-head h3{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+  .city-head .hint{color:var(--muted);font-size:12.5px}
+  .city-head .scale{margin-left:auto;color:var(--faint);font-size:12px;white-space:nowrap}
+  .city-scroll{overflow-x:auto;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  .city-scroll svg{display:block;width:100%;height:auto;min-width:720px}
+  .tower{cursor:pointer;transition:filter .18s var(--ease-out)}
+  .tower:active{filter:brightness(.96)}
+  @media (hover:hover){.tower:hover{filter:brightness(1.08)}}
+  .tower:focus-visible{outline:none}
+  .tower:focus-visible .tower-outline{stroke:var(--accent);stroke-width:2.5}
+  .tower-label{pointer-events:none}
+  .beacon{animation:pulse 1.6s ease-in-out infinite}
+  .sel-ring{animation:ringdash 14s linear infinite}
+  @keyframes ringdash{to{stroke-dashoffset:-240}}
+  .run-light{animation:runrise 2.2s linear infinite}
+  @keyframes runrise{
+    0%{transform:translateY(0);opacity:0}
+    18%{opacity:.85}
+    82%{opacity:.85}
+    100%{transform:translateY(calc(var(--h,120) * -1px));opacity:0}}
+  .smoke{animation:smokerise 3.4s ease-out infinite}
+  @keyframes smokerise{
+    0%{transform:translateY(0);opacity:.32}
+    100%{transform:translateY(-14px);opacity:.05}}
+  .city-legend{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;
+    padding:11px 16px 13px;border-top:1px solid rgba(255,255,255,.75);
+    background:rgba(255,255,255,.72);
+    backdrop-filter:blur(14px) saturate(160%);
+    -webkit-backdrop-filter:blur(14px) saturate(160%);
+    font-size:12.5px;color:var(--muted);font-weight:500}
+  .city-legend .item{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .city-legend .sw{width:12px;height:12px;border-radius:3px;flex:none;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -3px 0 rgba(0,0,0,.18)}
+  .city-legend .height-note{display:inline-flex;align-items:flex-end;gap:8px;
+    margin-left:auto;white-space:nowrap}
+  .city-legend .bars{display:inline-flex;align-items:flex-end;gap:3px}
+  .city-legend .bars i{display:block;width:7px;border-radius:2px 2px 0 0;background:#9aa7ba}
+  .city-note{padding:0 16px 12px;background:rgba(255,255,255,.72);
+    backdrop-filter:blur(14px) saturate(160%);
+    -webkit-backdrop-filter:blur(14px) saturate(160%);
+    color:var(--faint);font-size:12px}
+  .city-note.warn{color:var(--pend);font-weight:600}
+  .city-hint{display:none;color:var(--faint);font-size:12.5px;margin:10px 2px 0}
+  /* panel detail menara: solid (bukan translusen) biar teks tetap
+     terbaca penuh di samping kota yang ramai — vibrancy apple_design */
+  .city-detail{background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--r);box-shadow:var(--shadow-sm);padding:16px;
+    position:relative;overflow:hidden;min-width:0}
+  .city-detail::before{content:"";position:absolute;left:0;top:0;bottom:0;
+    width:4px;background:var(--skip)}
+  .city-detail[data-status="success"]::before{background:var(--ok)}
+  .city-detail[data-status="failed"]::before{background:var(--fail)}
+  .city-detail[data-status="running"]::before{background:var(--run)}
+  .city-detail[data-status="pending"]::before{background:var(--pend)}
+  .badge.b-none{background:var(--skip-soft);color:var(--skip)}
+  .city-detail .d-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .city-detail .d-top .badge{margin-left:0}
+  .city-detail .d-kicker{color:var(--faint);font-size:11px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase}
+  .city-detail h3{margin:8px 0 0;font-size:19px;letter-spacing:-.02em;
+    line-height:1.25;overflow-wrap:anywhere}
+  .city-detail .dpath{color:var(--faint);font-size:12.5px;margin-top:1px;
+    overflow-wrap:anywhere}
+  .city-detail .dcommit{color:var(--muted);font-size:13.5px;margin:10px 0 0;
+    overflow-wrap:anywhere}
+  .d-rows{margin:14px 0 0;border-top:1px solid var(--border)}
+  .d-row{display:flex;align-items:center;gap:10px;padding:9px 0;
+    border-bottom:1px solid var(--border);font-size:13px;min-width:0}
+  .d-row .k{color:var(--muted);width:82px;flex:none}
+  .d-row .v{font-weight:600;display:flex;align-items:center;gap:8px;
+    flex-wrap:wrap;min-width:0}
+  .branch{background:var(--accent-soft);color:var(--accent-ink);border-radius:6px;
+    padding:1px 7px;font-size:11.5px;font-weight:600;overflow-wrap:anywhere}
+  .mr{background:var(--pend-soft);color:var(--pend);border-radius:999px;
+    padding:1px 8px;font-size:11.5px;font-weight:700;white-space:nowrap}
+  .act-bar{width:76px;height:7px;border-radius:99px;background:var(--skip-soft);
+    overflow:hidden;flex:none}
+  .act-bar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+  .d-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}
+  .d-actions .btn{text-align:center;text-decoration:none;color:var(--ink);
+    display:inline-flex;align-items:center;justify-content:center}
+  .d-actions .btn.primary{color:#fff}
+  .d-actions .btn:hover{text-decoration:none}
+  .d-actions.one{grid-template-columns:1fr}
+  .city-detail .d-note{color:var(--faint);font-size:12px;margin:12px 0 0}
+  @media (max-width:1020px){
+    .city-wrap{grid-template-columns:1fr}
+    .city-detail{order:2}
+  }
+  @media (max-width:760px){.city-hint{display:block}}
+  @media (max-width:680px){
+    .city-legend .height-note{margin-left:0}
+    .city-head .scale{margin-left:0;width:100%}
+  }
+  @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+    .city-legend,.city-note{background:#fff;backdrop-filter:none;
+      -webkit-backdrop-filter:none}
+  }
+
   /* ---------- skeleton & state ---------- */
   .skel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
     padding:16px;display:grid;gap:12px;box-shadow:var(--shadow-sm)}
@@ -494,6 +607,10 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
       transition-duration:.01ms!important;scroll-behavior:auto!important}
+    /* kota 3D: garis cahaya running + asap + beacon mati total,
+       status tetap terbaca dari warna material + label */
+    .run-light{display:none}
+    .smoke,.beacon,.sel-ring{animation:none!important}
   }
 </style></head><body>
 <header id="hdr">
@@ -542,6 +659,7 @@
           <span class="vt-thumb" id="vtThumb"></span>
           <button id="viewGrid" aria-pressed="true" type="button">▦ Grid</button>
           <button id="viewTable" aria-pressed="false" type="button">☰ Tabel</button>
+          <button id="view3d" aria-pressed="false" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 8v8l-9 5-9-5V8l9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>3D</button>
         </span>
       </div>
     </div>
@@ -713,7 +831,11 @@ let page = location.pathname === '/report' ? 'report'
   : (location.pathname === '/sites' || location.pathname === '/wordpress')
     ? 'sites' : 'board';
 let by = 'day';
-let view = localStorage.getItem('gb-view') === 'table' ? 'table' : 'grid';
+let view = ['grid','table','3d'].includes(localStorage.getItem('gb-view'))
+  ? localStorage.getItem('gb-view') : 'grid';
+let activityData = null;      // {generated_at, projects:[{id,count,capped}]}
+let activityState = 'idle';   // idle|loading|ok|error (tinggi menara 3D)
+let citySelectedId = null;    // project terpilih di kota 3D
 let boardData = null, reportData = null;
 let boardAt = null, reportAt = null;
 let activeGroup = 'Semua';
@@ -1087,6 +1209,609 @@ function renderTable(vis){
   cardEls.clear(); cardSig.clear();
 }
 
+/* ---------- kota 3D: menara isometrik bertekstur prosedural ----------
+   Tiap project = menara. Warna/material = status pipeline terakhir,
+   tinggi = aktivitas pipeline 30 hari (skala akar), grup = distrik.
+   Tekstur digambar prosedural di SVG (jendela deterministik dari path
+   project — tidak berubah antar-render, kepadatan nyala mengikuti
+   aktivitas), tanpa library 3D dan tanpa aset eksternal. Jendela
+   digabung jadi 2 <path> per menara (menyala + gelap) biar 30 menara
+   tetap ringan. Prinsip material apple_design §12: highlight tepi
+   atas + diagonal kaca = cahaya menyentuh material, shading tiga
+   sisi konsisten satu sumber cahaya (kanan terang, kiri gelap,
+   atap paling terang), legenda translusen blur, label solid kontras. */
+const CITY_CAT = {
+  success:{label:'Sukses', top:'#6fd894', top2:'#4cc273', right:'#2cb35e', right2:'#1e9e52',
+    left:'#1c8a49', left2:'#126b34', edge:'#0e5c2d', glass:'rgba(255,255,255,.30)', lit:'#ffd98a'},
+  failed:{label:'Gagal', top:'#f4a49c', top2:'#e5736a', right:'#c93a30', right2:'#b42318',
+    left:'#9c2b21', left2:'#7f211a', edge:'#6e1b14', glass:'rgba(43,10,8,.42)', lit:'#ffb59d'},
+  running:{label:'Running', top:'#a8c2ff', top2:'#84adff', right:'#4470ec', right2:'#2f5fe8',
+    left:'#2c52c9', left2:'#1f409e', edge:'#1c3f9e', glass:'rgba(255,255,255,.34)', lit:'#ffe3a3'},
+  pending:{label:'Pending', top:'#f6c177', top2:'#eda84f', right:'#dd8a26', right2:'#c77414',
+    left:'#b96a1e', left2:'#96530f', edge:'#7a430c', glass:'rgba(255,255,255,.26)', lit:'#ffe9b8'},
+  other:{label:'Lainnya', top:'#b9c2cf', top2:'#9fb0c2', right:'#8496ab', right2:'#6e8098',
+    left:'#63758c', left2:'#4e5e73', edge:'#42536a', glass:'rgba(255,255,255,.18)', lit:'#e8eef5'},
+  none:{label:'Belum ada pipeline', top:'#d6dce5', top2:'#c3cad4', right:'#aab4c2', right2:'#98a2b3',
+    left:'#8d97a5', left2:'#77828f', edge:'#66707c', glass:'rgba(255,255,255,.2)', lit:'#fff'}
+};
+function cityCat(p){
+  const s = normStatus(p);
+  if (!s) return 'none';
+  return CITY_CAT[s] ? s : 'other';
+}
+function hashStr(s){
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) / 4294967296;
+}
+let activityMap = new Map(), activityMapAt = null;
+function activityOf(p){
+  if (!activityData) return null;
+  if (activityMapAt !== activityData.generated_at) {
+    activityMap = new Map(activityData.projects.map(x => [x.id, x]));
+    activityMapAt = activityData.generated_at;
+  }
+  const row = activityMap.get(p.id);
+  return row ? row : null;
+}
+function towerHeight(p, act){
+  if (!p.pipeline) return 16;                 // fondasi saja
+  if (!act || act.count == null) return 92;   // data aktivitas belum/gagal: seragam
+  if (act.count <= 0) return 36;              // pipeline lama, 30 hari ini sepi
+  return 36 + Math.min(168, 13.5 * Math.sqrt(act.count));
+}
+let activityLastTry = 0;
+function ensureActivity(force){
+  if (activityState === 'loading') return;
+  if (activityState === 'ok' && activityData &&
+      Date.now() - new Date(activityData.generated_at) < 3600e3 && !force) return;
+  if (activityState === 'error' && !force && Date.now() - activityLastTry < 60000) return;
+  activityState = 'loading';
+  activityLastTry = Date.now();
+  fetchJSON('/api/board?activity=1', {timeout: 30000})
+    .then(d => { activityData = d; activityState = 'ok'; })
+    .catch(() => { activityState = 'error'; })
+    .then(() => { if (view === '3d' && boardData && page === 'board') renderBoard(false); });
+}
+
+function renderCity(vis){
+  const area = $('boardArea');
+  cardEls.clear(); cardSig.clear();
+  if (!vis.length) { area.innerHTML = ''; return; }
+  ensureActivity(false);
+
+  // pilihan menara: pertahankan kalau masih tampil; default yang
+  // paling butuh perhatian (gagal > running > pertama)
+  if (!vis.some(p => p.id === citySelectedId)) {
+    const pick = vis.find(p => normStatus(p) === 'failed') ||
+      vis.find(p => normStatus(p) === 'running') || vis[0];
+    citySelectedId = pick.id;
+  }
+  const prevScrollEl = area.querySelector('.city-scroll');
+  const prevScroll = prevScrollEl ? prevScrollEl.scrollLeft : null;
+  const focusedTower = document.activeElement &&
+    document.activeElement.classList &&
+    document.activeElement.classList.contains('tower')
+    ? document.activeElement.dataset.id : null;
+
+  const TW = 124, TH = 62, HW = TW / 2, HH = TH / 2, A = 30, DEP = 15;
+  const f1 = n => Math.round(n * 10) / 10;
+  const pts = list => list.map(q => f1(q[0]) + ',' + f1(q[1])).join(' ');
+
+  // ---- layout distrik: grup -> petak isometrik, menara tertinggi di belakang
+  const groups = [];
+  vis.forEach(p => {
+    let g = groups.find(x => x.name === p.group);
+    if (!g) { g = {name: p.group, items: []}; groups.push(g); }
+    g.items.push(p);
+  });
+  let maxH = 0, tallestId = null, maxAct = 0;
+  groups.forEach(g => {
+    const n = g.items.length;
+    // pilih grid yang petak kosongnya paling sedikit + agak melebar,
+    // biar distrik kecil tidak jadi platform lebar berisi taman depan
+    // yang menutupi fondasi rendah di belakangnya
+    let best = null;
+    for (let cols = 1; cols <= 6; cols++) {
+      const rows = Math.ceil(n / cols);
+      const score = (cols * rows - n) * 2 + Math.abs(cols - rows * 1.6);
+      if (!best || score < best.score) best = {cols, rows, score};
+    }
+    g.cols = best.cols;
+    g.rows = best.rows;
+    const cells = [];
+    for (let gy = 0; gy < g.rows; gy++)
+      for (let gx = 0; gx < g.cols; gx++) cells.push([gx, gy]);
+    cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+    // menara tinggi di petak belakang; fondasi (belum ada pipeline)
+    // selalu di petak depan biar tidak tertutup menara tetangganya
+    const sorted = g.items.slice().sort((a, b) => {
+      const na = a.pipeline ? 0 : 1, nb = b.pipeline ? 0 : 1;
+      if (na !== nb) return na - nb;
+      const aa = activityOf(a), ab = activityOf(b);
+      return ((ab && ab.count) || 0) - ((aa && aa.count) || 0);
+    });
+    g.towers = sorted.map((p, i) => {
+      const act = activityOf(p);
+      const h = towerHeight(p, act);
+      if (act && act.count > maxAct) maxAct = act.count;
+      if (h > maxH) { maxH = h; tallestId = p.id; }
+      return {p, act, h, gx: cells[i][0], gy: cells[i][1], cat: cityCat(p)};
+    });
+    g.emptyCells = cells.slice(n);
+    g.noneSeen = 0;
+  });
+  let cursorX = 8;
+  const oy = maxH + 96;
+  groups.forEach(g => {
+    const m = 0.62;
+    g.ox = cursorX + (g.rows - 1 + m) * HW;
+    g.oy = oy;
+    g.platW = (g.cols + g.rows - 2 + 2 * m) * HW;
+    g.left = cursorX;
+    cursorX += g.platW + 58;
+    g.towers.forEach(t => {
+      t.cx = g.ox + (t.gx - t.gy) * HW;
+      t.cy = g.oy + (t.gx + t.gy) * HH;
+      t.roofY = t.cy - DEP - t.h;
+      // crane fondasi hanya untuk 2 pertama per distrik biar tidak ramai
+      t.crane = t.cat === 'none' && (g.noneSeen++) < 2;
+      t.antenna = t.p.id === tallestId && t.h > 70;
+      t.topY = t.roofY - (t.crane ? 46 : 0) - (t.antenna ? 26 : 0);
+    });
+  });
+  const cityW = cursorX - 58 + 8;
+
+  // ---- label anti-tabrakan: pill di atas atap, geser naik sampai bebas
+  const labels = [];
+  groups.forEach(g => g.towers.forEach(t => {
+    const raw = String(t.p.name || t.p.path || '?');
+    const text = raw.length > 19 ? raw.slice(0, 18) + '…' : raw;
+    const w = 36 + text.length * 6.8, h = 23;
+    labels.push({t, text, w, h, x: t.cx - w / 2, y: t.topY - h - 12});
+  }));
+  labels.slice().sort((a, b) => a.y - b.y || a.x - b.x).forEach(l => {
+    for (let iter = 0; iter < 60; iter++) {
+      const hit = labels.find(o => o !== l && o.placed &&
+        l.x < o.x + o.w + 4 && l.x + l.w + 4 > o.x &&
+        l.y < o.y + o.h + 4 && l.y + l.h + 4 > o.y);
+      if (!hit) break;
+      l.y = hit.y - l.h - 6;
+    }
+    l.placed = true;
+  });
+
+  // ---- batas viewBox dari platform + label
+  let minX = 0, maxX = cityW, minY = oy - maxH - 70, maxY = oy;
+  groups.forEach(g => {
+    maxY = Math.max(maxY, g.oy + (g.cols + g.rows - 2 + 1.24) * HH + 16 + 30);
+    // label distrik di bawah platform bisa lebih lebar dari platformnya
+    const labelHalf = ('DISTRIK ' + g.name + ' · ' + g.items.length + ' project').length * 4.6;
+    const lx = g.ox + (g.cols - 2 * g.rows - 0.24) * HW / 2;
+    minX = Math.min(minX, lx - labelHalf);
+    maxX = Math.max(maxX, lx + labelHalf);
+  });
+  labels.forEach(l => {
+    minX = Math.min(minX, l.x - 8); maxX = Math.max(maxX, l.x + l.w + 8);
+    minY = Math.min(minY, l.y - 10);
+  });
+
+  // ---- defs: gradien material per status + langit + tanah
+  let defs = '<defs>' +
+    '<linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#e6eefa"/><stop offset=".55" stop-color="#f3f6fb"/>' +
+    '<stop offset="1" stop-color="#e9edf3"/></linearGradient>' +
+    '<linearGradient id="groundGrad" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#eef1f6"/><stop offset="1" stop-color="#dde4ee"/></linearGradient>' +
+    '<pattern id="cityDots" width="34" height="34" patternUnits="userSpaceOnUse">' +
+    '<circle cx="2" cy="2" r="1.6" fill="#cfd9e8"/></pattern>';
+  Object.keys(CITY_CAT).forEach(k => {
+    const c = CITY_CAT[k];
+    defs += '<linearGradient id="gR-' + k + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="' + c.right + '"/><stop offset="1" stop-color="' + c.right2 + '"/></linearGradient>' +
+      '<linearGradient id="gL-' + k + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="' + c.left + '"/><stop offset="1" stop-color="' + c.left2 + '"/></linearGradient>' +
+      '<linearGradient id="gT-' + k + '" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="' + c.top + '"/><stop offset="1" stop-color="' + c.top2 + '"/></linearGradient>';
+  });
+  defs += '</defs>';
+
+  let sky = '<rect x="' + f1(minX) + '" y="' + f1(minY) + '" width="' + f1(maxX - minX) +
+    '" height="' + f1(maxY - minY) + '" fill="url(#skyGrad)"/>' +
+    '<rect x="' + f1(minX) + '" y="' + f1(minY) + '" width="' + f1(maxX - minX) +
+    '" height="' + f1(maxY - minY) + '" fill="url(#cityDots)" opacity=".45"/>' +
+    '<circle cx="' + f1(maxX - 70) + '" cy="' + f1(minY + 52) + '" r="26" fill="#fff3cf" opacity=".8"/>' +
+    '<circle cx="' + f1(maxX - 70) + '" cy="' + f1(minY + 52) + '" r="17" fill="#ffe9a8" opacity=".9"/>';
+  [0.16, 0.46, 0.78].forEach((fr, i) => {
+    const cx = minX + (maxX - minX) * fr, cy = minY + 44 + (i % 2) * 30, s = 0.8 + i * 0.22;
+    sky += '<g fill="#ffffff" opacity=".72">' +
+      '<ellipse cx="' + f1(cx) + '" cy="' + f1(cy) + '" rx="' + f1(36 * s) + '" ry="' + f1(12 * s) + '"/>' +
+      '<ellipse cx="' + f1(cx + 22 * s) + '" cy="' + f1(cy + 4 * s) + '" rx="' + f1(25 * s) + '" ry="' + f1(10 * s) + '"/></g>';
+  });
+
+  const proj = (g, gx, gy) => [g.ox + (gx - gy) * HW, g.oy + (gx + gy) * HH];
+  function tree(x, y, s) {
+    return '<g><ellipse cx="' + f1(x) + '" cy="' + f1(y) + '" rx="' + f1(11 * s) + '" ry="' + f1(5 * s) +
+      '" fill="rgba(20,24,31,.13)"/><rect x="' + f1(x - 1.6 * s) + '" y="' + f1(y - 9 * s) +
+      '" width="' + f1(3.2 * s) + '" height="' + f1(9 * s) + '" fill="#8a6d4b"/>' +
+      '<circle cx="' + f1(x) + '" cy="' + f1(y - 16 * s) + '" r="' + f1(10 * s) + '" fill="#3f9d63"/>' +
+      '<circle cx="' + f1(x - 6 * s) + '" cy="' + f1(y - 10 * s) + '" r="' + f1(7 * s) + '" fill="#358754"/>' +
+      '<circle cx="' + f1(x + 6 * s) + '" cy="' + f1(y - 11 * s) + '" r="' + f1(7.5 * s) + '" fill="#4cae70"/></g>';
+  }
+
+  // ---- tanah distrik: platform + jalan grid + trotoar + label distrik
+  let ground = '';
+  groups.forEach(g => {
+    const m = 0.62, thick = 16;
+    const c = [proj(g, -m, -m), proj(g, g.cols - 1 + m, -m),
+      proj(g, g.cols - 1 + m, g.rows - 1 + m), proj(g, -m, g.rows - 1 + m)];
+    ground += '<polygon points="' + pts([c[3], c[2], [c[2][0], c[2][1] + thick], [c[3][0], c[3][1] + thick]]) + '" fill="#c2cddd"/>' +
+      '<polygon points="' + pts([c[1], c[2], [c[2][0], c[2][1] + thick], [c[1][0], c[1][1] + thick]]) + '" fill="#aebbd0"/>' +
+      '<polygon points="' + pts(c) + '" fill="url(#groundGrad)" stroke="#c4cddc" stroke-width="1.5" stroke-linejoin="round"/>';
+    // trotoar: garis inset mengikuti tepi platform
+    const cen = [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2];
+    const inset = c.map(q => [cen[0] + (q[0] - cen[0]) * 0.965, cen[1] + (q[1] - cen[1]) * 0.93]);
+    ground += '<polygon points="' + pts(inset) + '" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="3"/>';
+    // jalan antar-petak + garis tengah putus-putus
+    let roads = '', dashes = '';
+    for (let i = 1; i < g.cols; i++) {
+      const a = proj(g, i - 0.5, -m), b = proj(g, i - 0.5, g.rows - 1 + m);
+      roads += 'M' + f1(a[0]) + ' ' + f1(a[1]) + 'L' + f1(b[0]) + ' ' + f1(b[1]);
+      dashes += 'M' + f1(a[0]) + ' ' + f1(a[1]) + 'L' + f1(b[0]) + ' ' + f1(b[1]);
+    }
+    for (let i = 1; i < g.rows; i++) {
+      const a = proj(g, -m, i - 0.5), b = proj(g, g.cols - 1 + m, i - 0.5);
+      roads += 'M' + f1(a[0]) + ' ' + f1(a[1]) + 'L' + f1(b[0]) + ' ' + f1(b[1]);
+      dashes += 'M' + f1(a[0]) + ' ' + f1(a[1]) + 'L' + f1(b[0]) + ' ' + f1(b[1]);
+    }
+    if (roads) ground += '<path d="' + roads + '" stroke="#ffffff" stroke-width="9" opacity=".72" fill="none"/>' +
+      '<path d="' + dashes + '" stroke="#b9c4d6" stroke-width="1.4" stroke-dasharray="7 7" fill="none"/>';
+    g.emptyCells.forEach(cell => {
+      const q = proj(g, cell[0], cell[1]);
+      ground += tree(q[0] - 14, q[1] + 4, 0.95) + tree(q[0] + 13, q[1] - 2, 0.75) +
+        tree(q[0] + 1, q[1] + 13, 0.6);
+    });
+    const lx = (c[3][0] + c[2][0]) / 2;
+    const ly = Math.max(c[3][1], c[2][1]) + thick + 24;
+    ground += '<text x="' + f1(lx) + '" y="' + f1(ly) + '" text-anchor="middle" font-size="12.5" ' +
+      'font-weight="700" letter-spacing=".08em" fill="#5b6572">DISTRIK ' +
+      esc(String(g.name).toUpperCase()) + ' · ' + g.items.length + ' project</text>';
+  });
+
+  // ---- menara bertekstur
+  function towerSvg(t) {
+    const p = t.p, c = CITY_CAT[t.cat], cx = t.cx, cy = t.cy, h = t.h;
+    const sel = p.id === citySelectedId;
+    const L = [cx - A, cy], B = [cx, cy + DEP], R = [cx + A, cy];
+    const L2 = [cx - A, cy - h], B2 = [cx, cy + DEP - h], R2 = [cx + A, cy - h],
+      T2 = [cx, cy - DEP - h];
+    const dash = t.cat === 'none' ? ' stroke-dasharray="5 4"' : '';
+    const actTxt = t.act && t.act.count != null
+      ? (t.act.capped ? '≥' : '') + t.act.count + ' pipeline/30 hari'
+      : 'aktivitas 30 hari belum tersedia';
+    let s = '<g class="tower" data-id="' + p.id + '" tabindex="0" role="button" aria-pressed="' + sel +
+      '" aria-label="' + esc(p.name) + ' — ' + c.label + ', ' + actTxt + '">' +
+      '<title>' + esc(p.name) + ' · ' + c.label +
+      (p.pipeline ? ' · pipeline #' + p.pipeline.id : '') + ' · ' + actTxt + '</title>' +
+      '<ellipse cx="' + f1(cx + 6) + '" cy="' + f1(cy + DEP + 4) + '" rx="' + (A + 10) +
+      '" ry="' + (DEP + 6) + '" fill="rgba(20,24,31,.14)"/>';
+    if (sel) {
+      s += '<ellipse class="sel-ring" cx="' + f1(cx) + '" cy="' + f1(cy + DEP - 2) +
+        '" rx="' + (A + 17) + '" ry="' + (DEP + 9) + '" fill="none" stroke="' + c.right2 +
+        '" stroke-width="2.5" stroke-dasharray="7 6" stroke-linecap="round"/>';
+    }
+    // dua sisi fasad (gradien material) + atap
+    s += '<polygon points="' + pts([L, B, B2, L2]) + '" fill="url(#gL-' + t.cat +
+      ')" stroke="' + c.edge + '" stroke-width="1"' + dash + ' stroke-linejoin="round"/>' +
+      '<polygon points="' + pts([B, R, R2, B2]) + '" fill="url(#gR-' + t.cat +
+      ')" stroke="' + c.edge + '" stroke-width="1"' + dash + ' stroke-linejoin="round"/>';
+
+    if (t.cat === 'none') {
+      // fondasi beton: garis konstruksi horizontal + hatch atap + crane
+      let lines = '';
+      for (let y = 5; y < h; y += 5) {
+        lines += 'M' + f1(cx - A) + ' ' + f1(cy - y) + 'L' + f1(cx) + ' ' + f1(cy + DEP - y) +
+          'L' + f1(cx + A) + ' ' + f1(cy - y);
+      }
+      s += '<path d="' + lines + '" stroke="rgba(90,100,115,.4)" stroke-width="1" fill="none"/>';
+    } else {
+      // highlight diagonal kaca (sisi kanan kuat, kiri lemah)
+      const band = (side, op) => {
+        const base = side === 'R' ? B2 : L2, dx = A, dy = side === 'R' ? -DEP : DEP;
+        const q = (u, v) => [base[0] + dx * u, base[1] + dy * u + h * v];
+        return '<polygon points="' + pts([q(0.6, 0), q(0.82, 0), q(0.52, 1), q(0.3, 1)]) +
+          '" fill="#ffffff" opacity="' + op + '"/>';
+      };
+      const shine = t.cat === 'failed' ? 0.04 : t.cat === 'other' ? 0.07 : 0.14;
+      s += band('L', shine * 0.55) + band('R', shine);
+
+      // jendela per lantai: grid 3 kolom/sisi, menyala hangat
+      // deterministik dari path; kepadatan mengikuti aktivitas
+      const floors = Math.max(1, Math.min(12, Math.floor((h - 16) / 15)));
+      const density = t.cat === 'failed' ? 0.07
+        : t.cat === 'running' ? 0.52
+        : t.cat === 'other' ? 0.16
+        : Math.min(0.74, 0.2 + ((t.act && t.act.count) || 0) / 170);
+      let lit = '', dark = '', slabs = '';
+      for (let r = 0; r < floors; r++) {
+        const yOff = 9 + r * 15;
+        if (yOff + 8 > h - 4) break;
+        slabs += 'M' + f1(cx - A) + ' ' + f1(cy - yOff + 11) + 'L' + f1(cx) + ' ' +
+          f1(cy + DEP - yOff + 11) + 'L' + f1(cx + A) + ' ' + f1(cy - yOff + 11);
+        ['L', 'R'].forEach(side => {
+          for (let col = 0; col < 3; col++) {
+            const u = 0.14 + col * 0.28, wu = 0.17;
+            const base = side === 'R' ? B2 : L2;
+            const dy = side === 'R' ? -DEP : DEP;
+            const x0 = base[0] + A * u, y0 = base[1] + dy * u + yOff;
+            const x1 = x0 + A * wu, y1 = y0 + dy * wu;
+            const d = 'M' + f1(x0) + ' ' + f1(y0) + 'L' + f1(x1) + ' ' + f1(y1) +
+              'L' + f1(x1) + ' ' + f1(y1 + 7.5) + 'L' + f1(x0) + ' ' + f1(y0 + 7.5) + 'Z';
+            if (hashStr(p.path + '|' + side + r + '|' + col) < density) lit += d;
+            else dark += d;
+          }
+        });
+      }
+      if (slabs) s += '<path d="' + slabs + '" stroke="' +
+        (t.cat === 'failed' ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.15)') +
+        '" stroke-width="1" fill="none"/>';
+      if (dark) s += '<path d="' + dark + '" fill="' + c.glass + '"/>';
+      if (lit) s += '<path d="' + lit + '" fill="' + c.lit + '" opacity=".95"/>';
+    }
+
+    if (t.cat === 'failed') {
+      // retak fasad deterministik + asap halus dari atap
+      const sx = cx + 6 + hashStr(p.path + '|crack') * 10;
+      let crack = 'M' + f1(sx) + ' ' + f1(cy - h + 14);
+      let px = sx, py = cy - h + 14;
+      for (let i = 0; i < 5; i++) {
+        px += (hashStr(p.path + '|cr' + i) - 0.35) * 9;
+        py += Math.min(16, h / 6);
+        crack += 'L' + f1(px) + ' ' + f1(py);
+      }
+      s += '<path d="' + crack + '" stroke="rgba(60,12,8,.55)" stroke-width="1.4" fill="none" stroke-linejoin="round"/>';
+    }
+    if (t.cat === 'running' && h > 44) {
+      // garis cahaya naik (mati di reduced-motion lewat CSS)
+      const y0 = cy - 12, y1 = cy - 5;
+      s += '<g class="run-light" style="--h:' + Math.round(h - 18) + '">' +
+        '<polygon points="' + pts([[cx - A, y0], [cx, y0 + DEP], [cx, y1 + DEP], [cx - A, y1]]) +
+        '" fill="#bcd2ff" opacity=".55"/>' +
+        '<polygon points="' + pts([[cx, y0 + DEP], [cx + A, y0], [cx + A, y1], [cx, y1 + DEP]]) +
+        '" fill="#d7e5ff" opacity=".8"/></g>';
+    }
+
+    // atap: gradien + parapet inset + tepi highlight (cahaya di tepi)
+    s += '<polygon class="tower-outline" points="' + pts([T2, R2, B2, L2]) +
+      '" fill="url(#gT-' + t.cat + ')" stroke="' + c.edge + '" stroke-width="1"' + dash +
+      ' stroke-linejoin="round"/>' +
+      '<polygon points="' + pts([[cx, cy - DEP * 0.72 - h], [cx + A * 0.78, cy - h],
+        [cx, cy + DEP * 0.72 - h], [cx - A * 0.78, cy - h]]) +
+      '" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>' +
+      '<polyline points="' + pts([L2, B2, R2]) + '" fill="none" ' +
+      'stroke="rgba(255,255,255,.6)" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<line x1="' + f1(cx) + '" y1="' + f1(cy + DEP - h) + '" x2="' + f1(cx) +
+      '" y2="' + f1(cy + DEP) + '" stroke="rgba(255,255,255,.32)" stroke-width="1.4"/>';
+    if (t.cat === 'none') {
+      // hatch konstruksi di atas fondasi
+      let hatch = '';
+      for (let i = -2; i <= 2; i++) {
+        hatch += 'M' + f1(cx + i * 11 - 8) + ' ' + f1(cy - h + 6) +
+          'L' + f1(cx + i * 11 + 8) + ' ' + f1(cy - h - 6);
+      }
+      s += '<path d="' + hatch + '" stroke="rgba(102,112,124,.45)" stroke-width="1.2"/>';
+    }
+
+    // detail atap per tinggi/aktivitas
+    if (t.cat !== 'none' && h >= 92) {
+      // unit AC kecil
+      const ax = cx - 10, ay = cy - DEP - h + 12, aa = 8, ad = 4, ah = 6;
+      s += '<polygon points="' + pts([[ax - aa, ay], [ax, ay + ad], [ax, ay + ad - ah], [ax - aa, ay - ah]]) +
+        '" fill="' + c.left + '" opacity=".9"/>' +
+        '<polygon points="' + pts([[ax, ay + ad], [ax + aa, ay], [ax + aa, ay - ah], [ax, ay + ad - ah]]) +
+        '" fill="' + c.right + '" opacity=".9"/>' +
+        '<polygon points="' + pts([[ax, ay - ad - ah], [ax + aa, ay - ah], [ax, ay + ad - ah], [ax - aa, ay - ah]]) +
+        '" fill="' + c.top + '"/>' +
+        '<ellipse cx="' + f1(ax) + '" cy="' + f1(ay - ah) + '" rx="3.4" ry="1.7" fill="rgba(20,24,31,.3)"/>';
+    }
+    if (t.act && t.act.count >= 80 && t.cat !== 'none') {
+      // helipad project besar
+      const hx = cx + 9, hy = cy - DEP - h + 14;
+      s += '<ellipse cx="' + f1(hx) + '" cy="' + f1(hy) + '" rx="11" ry="5.5" ' +
+        'fill="rgba(20,24,31,.28)" stroke="rgba(255,255,255,.75)" stroke-width="1.2"/>' +
+        '<text x="' + f1(hx) + '" y="' + f1(hy + 2.6) + '" text-anchor="middle" ' +
+        'font-size="7.5" font-weight="800" fill="#ffffff">H</text>';
+    }
+    if (t.antenna) {
+      s += '<line x1="' + f1(cx + 11) + '" y1="' + f1(cy - DEP - h + 7) + '" x2="' +
+        f1(cx + 11) + '" y2="' + f1(cy - DEP - h - 19) + '" stroke="#5b6572" stroke-width="2"/>' +
+        '<circle class="beacon" cx="' + f1(cx + 11) + '" cy="' + f1(cy - DEP - h - 21) +
+        '" r="3.2" fill="#d92d20" stroke="#ffffff" stroke-width="1.2"/>';
+    }
+    if (t.cat === 'failed' && h > 50) {
+      const delay = (hashStr(p.path + '|smoke') * 2).toFixed(2);
+      s += '<g fill="#8b95a3">' +
+        '<ellipse class="smoke" style="animation-delay:' + delay + 's" cx="' + f1(cx + 7) +
+        '" cy="' + f1(t.roofY - 6) + '" rx="7" ry="4"/>' +
+        '<ellipse class="smoke" style="animation-delay:' + delay + 's" cx="' + f1(cx + 11) +
+        '" cy="' + f1(t.roofY - 15) + '" rx="10" ry="5.5" opacity=".7"/>' +
+        '<ellipse class="smoke" style="animation-delay:' + delay + 's" cx="' + f1(cx + 16) +
+        '" cy="' + f1(t.roofY - 25) + '" rx="13" ry="6.5" opacity=".45"/></g>';
+    }
+    if (t.crane) {
+      // crane kecil di fondasi yang belum ada pipeline
+      const mx = cx - 19, top = cy - 60;
+      s += '<g stroke="#b54708" stroke-width="2.2" stroke-linecap="round" opacity=".92">' +
+        '<line x1="' + f1(mx) + '" y1="' + f1(cy - 4) + '" x2="' + f1(mx) + '" y2="' + f1(top) + '"/>' +
+        '<line x1="' + f1(mx - 12) + '" y1="' + f1(top) + '" x2="' + f1(cx + 23) + '" y2="' + f1(top) + '"/>' +
+        '<line x1="' + f1(mx) + '" y1="' + f1(top - 8) + '" x2="' + f1(cx + 23) + '" y2="' + f1(top) + '" stroke-width="1.2"/>' +
+        '<line x1="' + f1(mx) + '" y1="' + f1(top - 8) + '" x2="' + f1(mx - 12) + '" y2="' + f1(top) + '" stroke-width="1.2"/>' +
+        '<line x1="' + f1(cx + 17) + '" y1="' + f1(top) + '" x2="' + f1(cx + 17) + '" y2="' + f1(top + 24) + '" stroke-width="1.2"/></g>' +
+        '<rect x="' + f1(cx + 12) + '" y="' + f1(top + 24) + '" width="10" height="7" rx="1.5" fill="#b54708" opacity=".92"/>' +
+        '<rect x="' + f1(mx - 15) + '" y="' + f1(top) + '" width="7" height="9" rx="1.5" fill="#96530f"/>';
+    }
+    return s + '</g>';
+  }
+
+  // urutan gambar: belakang dulu (gx+gy kecil) biar menara depan menimpa wajar
+  const allTowers = [];
+  groups.forEach(g => g.towers.forEach(t => allTowers.push(t)));
+  allTowers.sort((a, b) => a.cy - b.cy || a.cx - b.cx);
+  // cy sebanding (gx+gy): menara belakang digambar dulu, depan menimpa.
+  // Antar-distrik tidak saling menimpa karena terpisah horizontal.
+  let towers = '';
+  allTowers.forEach(t => { towers += towerSvg(t); });
+
+  // ---- label pill (solid, kontras — tidak kalah oleh tekstur)
+  let labelSvg = '';
+  labels.forEach(l => {
+    const t = l.t, c = CITY_CAT[t.cat], sel = t.p.id === citySelectedId;
+    labelSvg += '<g class="tower-label">' +
+      '<line x1="' + f1(t.cx) + '" y1="' + f1(t.roofY - 3) + '" x2="' + f1(l.x + l.w / 2) +
+      '" y2="' + f1(l.y + l.h) + '" stroke="' + (sel ? c.right2 : '#a7b1c0') +
+      '" stroke-width="' + (sel ? 2 : 1.3) + '"' + (sel ? '' : ' stroke-dasharray="3 3"') + '/>' +
+      '<rect x="' + f1(l.x) + '" y="' + f1(l.y) + '" width="' + f1(l.w) + '" height="' + l.h +
+      '" rx="11.5" fill="' + (sel ? c.right2 : 'rgba(255,255,255,.95)') + '" stroke="' +
+      (sel ? c.edge : '#ccd3dc') + '" stroke-width="' + (sel ? 1.4 : 1) +
+      '" style="filter:drop-shadow(0 2px 4px rgba(16,24,40,.16))"/>' +
+      '<circle cx="' + f1(l.x + 13) + '" cy="' + f1(l.y + l.h / 2) + '" r="4" fill="' +
+      (sel ? '#ffffff' : c.right2) + '"/>' +
+      '<text x="' + f1(l.x + 22) + '" y="' + f1(l.y + l.h / 2 + 4.5) +
+      '" font-size="12.5" font-weight="' + (sel ? 700 : 600) + '" fill="' +
+      (sel ? '#ffffff' : '#14181f') + '">' + esc(l.text) + '</text></g>';
+  });
+
+  // ---- legenda + keterangan sumber tinggi (jujur soal fallback)
+  const counts = {};
+  vis.forEach(p => { const k = cityCat(p); counts[k] = (counts[k] || 0) + 1; });
+  const legend = ['success', 'failed', 'running', 'pending', 'other', 'none']
+    .filter(k => counts[k])
+    .map(k => '<span class="item"><span class="sw" style="background:' +
+      CITY_CAT[k].right2 + '"></span>' + CITY_CAT[k].label + ' · ' + counts[k] +
+      (k === 'none' ? ' (fondasi saja)' : '') + '</span>').join('');
+  let note, noteWarn = false;
+  if (activityState === 'ok' && activityData) {
+    const nulls = vis.filter(p => { const a = activityOf(p); return !a || a.count == null; }).length;
+    const capped = vis.some(p => { const a = activityOf(p); return a && a.capped; });
+    note = 'Tinggi menara = pipeline 30 hari terakhir (skala akar, biar project kecil tetap kelihatan)' +
+      ' · data aktivitas diperbarui ' + clock(activityData.generated_at) + ' · cache 1 jam' +
+      (capped ? ' · angka ≥ berarti kena cap hitung ' + activityData.cap_pages + '×' +
+        activityData.cap_per_page + ' pipeline' : '') +
+      (nulls ? ' · ' + nulls + ' project aktivitasnya gagal diambil (tinggi seragam)' : '');
+  } else if (activityState === 'error') {
+    note = 'Data aktivitas 30 hari gagal diambil — tinggi menara seragam sementara, warna status tetap asli.';
+    noteWarn = true;
+  } else {
+    note = 'Memuat aktivitas pipeline 30 hari… sementara tinggi menara seragam.';
+  }
+
+  const selProject = vis.find(p => p.id === citySelectedId) || vis[0];
+  area.innerHTML =
+    '<p class="city-hint">Kotanya bisa digeser → tap menara buat detailnya.</p>' +
+    '<div class="city-wrap"><section class="city-card" aria-label="Kota project 3D">' +
+    '<div class="city-head"><h3>Kota project</h3>' +
+    '<span class="hint">Tap menara buat detail · yang merah butuh perhatian</span>' +
+    '<span class="scale">tinggi = pipeline / 30 hari</span></div>' +
+    '<div class="city-scroll"><svg viewBox="' + f1(minX) + ' ' + f1(minY) + ' ' +
+    f1(maxX - minX) + ' ' + f1(maxY - minY) + '" role="group" aria-label="Kota isometrik: ' +
+    vis.length + ' menara project di ' + groups.length + ' distrik grup">' +
+    defs + sky + ground + towers + labelSvg + '</svg></div>' +
+    '<div class="city-legend" aria-label="Legenda">' + legend +
+    '<span class="height-note"><span class="bars" aria-hidden="true">' +
+    '<i style="height:7px"></i><i style="height:13px"></i><i style="height:20px"></i></span>' +
+    'makin tinggi = makin sering pipeline jalan</span></div>' +
+    '<div class="city-note' + (noteWarn ? ' warn' : '') + '">' + esc(note) + '</div>' +
+    '</section>' + cityDetail(selProject, maxAct) + '</div>';
+
+  const sc = area.querySelector('.city-scroll');
+  if (sc) {
+    if (prevScroll !== null) sc.scrollLeft = prevScroll;
+    else if (sc.scrollWidth > sc.clientWidth) {
+      const t = allTowers.find(x => x.p.id === citySelectedId);
+      if (t) sc.scrollLeft = (t.cx - minX) / (maxX - minX) * sc.scrollWidth - sc.clientWidth / 2;
+    }
+  }
+  if (focusedTower) {
+    const el = area.querySelector('.tower[data-id="' + focusedTower + '"]');
+    if (el) el.focus({preventScroll: true});
+  }
+}
+
+function cityDetail(p, maxAct){
+  const pipe = p.pipeline;
+  const cat = cityCat(p);
+  const act = activityOf(p);
+  const c = p.last_commit;
+  const jobs = pipe && pipe.jobs.length
+    ? '<span class="jobdots">' + pipe.jobs.map(j =>
+        '<span class="dot d-' + esc(j.status) + '" title="' + esc(j.name) + ' · ' +
+        esc(j.status) + '"></span>').join('') + '</span> ' +
+      pipe.jobs.filter(j => j.status === 'success').length + '/' + pipe.jobs.length
+    : '—';
+  const actRow = act && act.count != null
+    ? '<span class="act-bar"><i style="width:' +
+      (maxAct ? Math.max(3, Math.round(act.count / maxAct * 100)) : 3) + '%"></i></span>' +
+      (act.capped ? '≥' : '') + act.count + ' / 30 hari'
+    : '— (data aktivitas belum tersedia)';
+  return '<aside class="city-detail" data-status="' + (normStatus(p) || '') +
+    '" aria-live="polite">' +
+    '<div class="d-top"><span class="d-kicker">Menara terpilih</span>' +
+    '<span class="badge b-' + (pipe ? esc(pipe.status) : 'none') + '">' +
+    '<span class="dot d-' + (pipe ? esc(pipe.status) : 'skipped') + '"></span>' +
+    CITY_CAT[cat].label + '</span>' +
+    (p.open_mrs ? '<span class="mr">MR ' + p.open_mrs + ' terbuka</span>' : '') + '</div>' +
+    '<h3>' + esc(p.name) + '</h3>' +
+    '<div class="dpath">' + esc(p.path) + ' · distrik ' + esc(p.group) + '</div>' +
+    (c ? '<p class="dcommit">“' + esc(c.title) + '”</p>' : '') +
+    '<div class="d-rows">' +
+    '<div class="d-row"><span class="k">Branch</span><span class="v"><span class="branch">' +
+      esc(pipe && pipe.fallback && pipe.ref ? pipe.ref : p.branch) + '</span>' +
+      (pipe && pipe.fallback ? '<span class="ago">pipeline dari branch ini</span>' : '') +
+      '</span></div>' +
+    '<div class="d-row"><span class="k">Pipeline</span><span class="v">' +
+      (pipe ? '#' + pipe.id + ' · ' + ago(pipe.created_at) : 'belum ada') + '</span></div>' +
+    '<div class="d-row"><span class="k">Job</span><span class="v">' + jobs + '</span></div>' +
+    '<div class="d-row"><span class="k">Aktivitas</span><span class="v">' + actRow + '</span></div>' +
+    (c ? '<div class="d-row"><span class="k">Terakhir</span><span class="v">' +
+      '<span class="avatar" style="width:24px;height:24px;font-size:9.5px" aria-hidden="true">' +
+      esc(initials(c.author_name)) + '</span>' + esc(c.author_name) + ' · ' +
+      ago(c.committed_date) + '</span></div>' : '') +
+    '</div>' +
+    '<div class="d-actions' + (pipe ? '' : ' one') + '">' +
+    (pipe ? '<a class="btn primary" href="' + esc(pipe.web_url) +
+      '" target="_blank" rel="noopener">' +
+      (cat === 'failed' ? 'Lihat job gagal' : 'Buka pipeline') + '</a>' : '') +
+    '<a class="btn' + (pipe ? '' : ' primary') + '" href="' + esc(p.web_url) +
+    '" target="_blank" rel="noopener">Buka project</a></div>' +
+    '<p class="d-note">Tap menara lain di kota buat ganti detail. Tinggi menara dari ' +
+    'aktivitas pipeline 30 hari, warna dari status pipeline terakhir.</p></aside>';
+}
+
+/* tap + keyboard menara (delegasi: kota dirender ulang tiap refresh) */
+$('boardArea').addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('.tower');
+  if (!t || view !== '3d') return;
+  citySelectedId = Number(t.dataset.id);
+  renderBoard(false);
+});
+$('boardArea').addEventListener('keydown', e => {
+  const t = e.target.closest && e.target.closest('.tower');
+  if (!t || view !== '3d') return;
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    citySelectedId = Number(t.dataset.id);
+    renderBoard(false);
+    const el = document.querySelector('.tower[data-id="' + citySelectedId + '"]');
+    if (el) el.focus({preventScroll: true});
+  } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    const all = [...document.querySelectorAll('.tower')];
+    const i = all.indexOf(t);
+    const next = all[i + (e.key === 'ArrowRight' ? 1 : -1)];
+    if (next) next.focus();
+  }
+});
+
 function renderBoard(animateIn){
   renderToolbar();
   renderKpis();
@@ -1094,6 +1819,7 @@ function renderBoard(animateIn){
   $('empty').hidden = vis.length > 0;
   $('boardError').hidden = true;
   if (view === 'table') renderTable(vis);
+  else if (view === '3d') renderCity(vis);
   else renderGrid(vis, animateIn);
   $('count').textContent = 'Menampilkan ' + vis.length + ' dari ' + boardData.projects.length + ' project';
 }
@@ -1105,20 +1831,23 @@ function toggleStatus(s){
 function resetFilters(){ activeGroup = 'Semua'; activeStatuses.clear(); renderBoard(true); }
 $('reset').addEventListener('click', resetFilters);
 
+const VIEW_BTN = {grid: 'viewGrid', table: 'viewTable', '3d': 'view3d'};
 function positionVtThumb(){
-  slideThumb($('vtThumb'), $(view === 'grid' ? 'viewGrid' : 'viewTable'));
+  slideThumb($('vtThumb'), $(VIEW_BTN[view]));
 }
 function setView(v){
   if (v === view && boardData) { positionVtThumb(); return; }
   view = v;
   localStorage.setItem('gb-view', v);
-  $('viewGrid').setAttribute('aria-pressed', String(v === 'grid'));
-  $('viewTable').setAttribute('aria-pressed', String(v === 'table'));
+  Object.keys(VIEW_BTN).forEach(k =>
+    $(VIEW_BTN[k]).setAttribute('aria-pressed', String(v === k)));
   positionVtThumb();
+  if (v === '3d') ensureActivity(false);
   if (boardData) renderBoard(true);
 }
 $('viewGrid').addEventListener('click', () => setView('grid'));
 $('viewTable').addEventListener('click', () => setView('table'));
+$('view3d').addEventListener('click', () => setView('3d'));
 
 /* ---------- report ---------- */
 function barChart(series, keys, colors){
@@ -2147,8 +2876,8 @@ addEventListener('offline', () => {
 addEventListener('online', () => { hideBanner(); refresh(true); });
 
 /* ---------- init ---------- */
-$('viewGrid').setAttribute('aria-pressed', String(view === 'grid'));
-$('viewTable').setAttribute('aria-pressed', String(view === 'table'));
+Object.keys(VIEW_BTN).forEach(k =>
+  $(VIEW_BTN[k]).setAttribute('aria-pressed', String(view === k)));
 showPage(page, false);
 requestAnimationFrame(() => { positionVtThumb(); positionSegThumb(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
