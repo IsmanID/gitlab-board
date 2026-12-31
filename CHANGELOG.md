@@ -4,6 +4,49 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.9 — 2027-01-01
+
+Tombol forward alert ke WhatsApp di tiap site + di push notification.
+
+- **Halaman Sites:** tiap kartu situs — termasuk yang nonaktif —
+  punya tombol **Kirim WA** (ikon digambar SVG sendiri, target
+  sentuh 38px) yang membuka share WhatsApp (`wa.me/?text=…`)
+  dengan kalimat alert **singkat satu kalimat** terisi otomatis
+  dari status terakhir: down "⚠️ <domain> down (HTTP 500), dicek
+  00.09 WIB. Tolong dicek ya." (timeout/tidak terjangkau bila tanpa
+  HTTP), normal "✅ <domain> normal (HTTP 200), dicek 00.09 WIB.",
+  SSL kritis <7 hari didahulukan dari kalimat normal "⚠️ SSL
+  <domain> tinggal <n> hari, tolong diperpanjang ya.", belum dicek
+  "Info: <domain> belum ada hasil cek terakhir.", nonaktif "Info:
+  <domain> nonaktif di monitoring, tidak dicek.". User tinggal
+  memilih penerima/grup di WhatsApp lalu menekan kirim — forward
+  manual, **bukan kirim otomatis**. Isi kalimat hanya domain +
+  status + jam cek WIB, tanpa token/data sensitif.
+- **Push notification:** notifikasi situs down/pulih/SSL kini
+  membawa tombol **Kirim WA** + **Lihat Sites** (menggantikan
+  Summary untuk kejadian situs; pipeline tetap **Lihat Pipeline**
+  + **Summary**). Ringkasan agregat situs membawa Kirim WA dengan
+  kalimat ringkas (maks 3 domain + "+n lainnya"). Notifikasi tes
+  membawa contoh tombol Kirim WA dengan teks contoh yang jujur.
+  Payload hanya membawa teks kalimat (`wa_text`), bukan URL
+  eksternal: service worker memvalidasi teksnya (satu baris, maks
+  300 karakter, tanpa URL berskema) lalu membangun URL `wa.me`
+  sendiri; klik tombol membuka share WhatsApp di jendela baru,
+  klik badan tetap perilaku lama.
+- **Pembentuk kalimat bersama** `public/wa.js` dipakai halaman
+  Sites dan pemeriksa berkala (`lib/monitor.js`) supaya nada +
+  isinya konsisten; didaftarkan sebagai aset statis publik
+  (Docker, middleware Vercel, precache service worker) tanpa
+  dependency dan tanpa function Vercel baru (tetap ≤12 Hobby).
+- Tes: kalimat per status (down HTTP/timeout/tidak terjangkau,
+  normal, pulih, SSL kritis/kedaluwarsa, belum dicek, nonaktif),
+  encoding URL wa.me, kalimat agregat, payload actions + wa_text
+  (pipeline tanpa WA), SW tombol WA (klik, teks rusak/URL mentah
+  dibuang, maxActions 1 menyisakan Kirim WA), dan cron meneruskan
+  wa_text ke payload. Harness browser mock Sites desktop + mobile
+  390: tombol ada di tiap kartu, href wa.me ter-encode benar,
+  tanpa overflow; screenshot Sites diperbarui.
+
 ## v0.9.0-alpha.8 — 2026-12-31
 
 View mode 3D kota project di Board, dengan tekstur menara prosedural.

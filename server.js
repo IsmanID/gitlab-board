@@ -23,6 +23,7 @@ const PAGES = {
   '/offline': 'offline.html',
   '/qr.js': 'qr.js',
   '/pwa.js': 'pwa.js',
+  '/wa.js': 'wa.js',
   '/sw.js': 'sw.js',
   '/manifest.webmanifest': 'manifest.webmanifest',
   '/icons/icon-192.png': 'icons/icon-192.png',
@@ -34,7 +35,7 @@ const PAGES = {
 // worker harus bisa terdaftar sebelum login, jadi bebas gerbang auth.
 // Isinya statis tanpa data; /summary tetap di belakang TOTP.
 const PUBLIC_ASSETS = new Set([
-  '/offline', '/qr.js', '/pwa.js', '/sw.js', '/manifest.webmanifest',
+  '/offline', '/qr.js', '/pwa.js', '/wa.js', '/sw.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png',
   '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png',
 ]);

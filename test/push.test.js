@@ -314,6 +314,7 @@ test('cron tanpa secret / secret salah = 401, env kosong fail-closed', async () 
 });
 
 // ---------- tombol aksi kontekstual: payload ----------
+const WA_BTN = { action: 'wa', title: 'Kirim WA' };
 const SITES_BTN = { action: 'sites', title: 'Lihat Sites', url: '/sites' };
 const BOARD_BTN = { action: 'board', title: 'Lihat Pipeline', url: '/' };
 const SUMMARY_BTN = { action: 'summary', title: 'Summary', url: '/summary' };
@@ -324,35 +325,42 @@ const ev = (type, ref) => ({
 
 test('payload tiap kejadian membawa actions kontekstual maks 2', () => {
   const single = type => monitor.toNotifications([ev(type, 'x')])[0];
-  assert.deepEqual(single('site_down').actions, [SITES_BTN, SUMMARY_BTN]);
-  assert.deepEqual(single('site_recovered').actions,
-    [SITES_BTN, SUMMARY_BTN]);
-  assert.deepEqual(single('ssl_expiring').actions, [SITES_BTN, SUMMARY_BTN]);
+  // Kejadian situs: Kirim WA (ganti Summary) + Lihat Sites.
+  assert.deepEqual(single('site_down').actions, [WA_BTN, SITES_BTN]);
+  assert.deepEqual(single('site_recovered').actions, [WA_BTN, SITES_BTN]);
+  assert.deepEqual(single('ssl_expiring').actions, [WA_BTN, SITES_BTN]);
   assert.deepEqual(single('pipeline_failed').actions,
     [BOARD_BTN, SUMMARY_BTN]);
 
-  // Agregat (>=4 sejenis): Summary duluan + halaman konteksnya.
+  // Agregat (>=4 sejenis): situs = Kirim WA ringkas + Lihat Sites;
+  // pipeline tetap Summary duluan + board.
   const many = type => monitor.toNotifications(
     ['a', 'b', 'c', 'd'].map(ref => ev(type, ref)))[0];
-  assert.deepEqual(many('site_down').actions, [SUMMARY_BTN, SITES_BTN]);
-  assert.deepEqual(many('ssl_expiring').actions, [SUMMARY_BTN, SITES_BTN]);
+  assert.deepEqual(many('site_down').actions, [WA_BTN, SITES_BTN]);
+  assert.deepEqual(many('ssl_expiring').actions, [WA_BTN, SITES_BTN]);
   assert.deepEqual(many('pipeline_failed').actions,
     [SUMMARY_BTN, BOARD_BTN]);
 
   // Tes: dua tombol contoh yang jujur.
   const t = monitor.testNotification();
-  assert.deepEqual(t.actions, [SUMMARY_BTN, SITES_BTN]);
+  assert.deepEqual(t.actions, [WA_BTN, SITES_BTN]);
+  assert.match(t.wa_text, /contoh tombol Kirim WA/);
   assert.match(t.body, /contoh tombol kontekstual/);
   assert.equal(t.url, '/summary');
 
-  // Semua url tombol path internal board, judul singkat.
+  // Url tombol (bila ada) hanya path internal board; tombol WA
+  // tidak membawa url sama sekali, hanya wa_text di payload.
   for (const n of [single('site_down'), many('pipeline_failed'), t]) {
     assert.ok(n.actions.length <= 2);
     for (const a of n.actions) {
-      assert.ok(['/', '/sites', '/summary'].includes(a.url));
+      if (a.action === 'wa') assert.equal(a.url, undefined);
+      else assert.ok(['/', '/sites', '/summary'].includes(a.url));
       assert.ok(a.title.length <= 20);
     }
   }
+  assert.ok(single('site_down').wa_text);
+  assert.ok(many('site_down').wa_text);
+  assert.equal(single('pipeline_failed').wa_text, undefined);
 });
 
 // ---------- tombol aksi kontekstual: service worker ----------
@@ -547,4 +555,81 @@ test('SW: showNotification menolak actions -> ulang tanpa tombol',
     assert.ok(calls[0].options.actions);
     assert.equal(calls[1].options.actions, undefined);
     assert.equal(calls[1].title, 'Situs down');
+  });
+
+test('SW: tombol Kirim WA membuka wa.me dari wa_text ter-encode',
+  async () => {
+    const sw = loadSw({ clients: ['https://board.example/sites'] });
+    const text = '⚠️ a.id down (HTTP 500), dicek 00.09 WIB. ' +
+      'Tolong dicek ya.';
+    const n = await sw.dispatchPush({
+      title: 'Situs down', body: 'a down', url: '/sites', tag: 't',
+      wa_text: text, actions: [WA_BTN, SITES_BTN],
+    });
+    assert.deepEqual(n.options.actions, [
+      { action: 'wa', title: 'Kirim WA' },
+      { action: 'sites', title: 'Lihat Sites' },
+    ]);
+    // Teks disimpan terpisah, bukan sebagai url tombol.
+    assert.deepEqual(n.options.data, {
+      url: '/sites', actions: { sites: '/sites' }, wa_text: text,
+    });
+    // Klik Kirim WA: jendela baru wa.me (tab board tidak dibajak).
+    await sw.dispatchClick(n.options, 'wa');
+    assert.deepEqual(sw.opened,
+      ['https://wa.me/?text=' + encodeURIComponent(text)]);
+    assert.deepEqual(sw.navigated, []);
+    // Klik badan tetap perilaku lama.
+    await sw.dispatchClick(n.options, '');
+    assert.deepEqual(sw.navigated, ['/sites']);
+  });
+
+test('SW: wa_text rusak/URL mentah -> tombol WA dibuang aman',
+  async () => {
+    const sw = loadSw();
+    const rusak = [
+      undefined, '', '   ', 42, 'x'.repeat(301),
+      'klik https://evil.example/phish ya',
+      'baris satu\nbaris dua',
+    ];
+    for (const wa_text of rusak) {
+      const n = await sw.dispatchPush({
+        title: 'Situs down', body: 'x', url: '/sites', tag: 't',
+        wa_text, actions: [WA_BTN, SITES_BTN],
+      });
+      assert.deepEqual(n.options.actions,
+        [{ action: 'sites', title: 'Lihat Sites' }], String(wa_text));
+      assert.equal(n.options.data.wa_text, undefined);
+    }
+    // Action WA yang menyelundupkan url eksternal: url diabaikan,
+    // yang dibuka tetap wa.me dari teks valid.
+    const n = await sw.dispatchPush({
+      title: 'Situs down', body: 'x', url: '/sites', tag: 't',
+      wa_text: '⚠️ a.id down, tolong dicek ya.',
+      actions: [
+        { action: 'wa', title: 'Kirim WA', url: 'https://evil.example' },
+        SITES_BTN,
+      ],
+    });
+    await sw.dispatchClick(n.options, 'wa');
+    assert.deepEqual(sw.opened, ['https://wa.me/?text=' +
+      encodeURIComponent('⚠️ a.id down, tolong dicek ya.')]);
+    // Data klik yang dimanipulasi (teks jadi URL): jatuh ke badan.
+    await sw.dispatchClick(
+      { data: { url: '/sites', actions: {},
+        wa_text: 'https://evil.example' } }, 'wa');
+    assert.equal(sw.opened[1], '/sites');
+  });
+
+test('SW: maxActions 1 pada kejadian situs menyisakan Kirim WA',
+  async () => {
+    const sw = loadSw({ maxActions: 1 });
+    const n = await sw.dispatchPush({
+      title: 'Situs down', body: 'x', url: '/sites', tag: 't',
+      wa_text: '⚠️ a.id down, tolong dicek ya.',
+      actions: [WA_BTN, SITES_BTN],
+    });
+    assert.deepEqual(n.options.actions,
+      [{ action: 'wa', title: 'Kirim WA' }]);
+    assert.equal(n.options.data.wa_text, '⚠️ a.id down, tolong dicek ya.');
   });

@@ -2,21 +2,22 @@
 //
 // KEAMANAN (jangan dilonggarkan): board ini di belakang login TOTP dan
 // menampilkan data project kantor + status situs. Service worker HANYA
-// meng-cache aset statis publik (ikon, manifest, pwa.js, qr.js, halaman
-// offline). Respons /api/*, halaman login/setup, dan HTML halaman
+// meng-cache aset statis publik (ikon, manifest, pwa.js, qr.js, wa.js,
+// halaman offline). Respons /api/*, halaman login/setup, dan HTML halaman
 // terautentikasi TIDAK PERNAH masuk cache — navigasi selalu network-first
 // dan saat offline jatuh ke /offline yang jujur ("tidak ada data live"),
 // bukan data basi yang seolah-olah live.
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.8';
+const VERSION = '0.9.0-alpha.9';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
   '/manifest.webmanifest',
   '/pwa.js',
   '/qr.js',
+  '/wa.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
@@ -27,6 +28,7 @@ function isStaticAsset(pathname) {
   return pathname === '/manifest.webmanifest' ||
     pathname === '/pwa.js' ||
     pathname === '/qr.js' ||
+    pathname === '/wa.js' ||
     pathname === '/offline' ||
     pathname.startsWith('/icons/');
 }
@@ -83,11 +85,15 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ---------- push notification ----------
-// Payload dari server: {title, body, url, tag, actions?} dengan
-// actions maks 2 tombol kontekstual [{action, title, url}].
+// Payload dari server: {title, body, url, tag, actions?, wa_text?}
+// dengan actions maks 2 tombol kontekstual [{action, title, url?}].
 // URL hanya path internal board — payload aneh/rusak tidak bisa
 // mengarahkan ke situs lain: url badan harus path lokal bersih,
 // url tombol harus salah satu halaman board yang dikenal.
+// Satu-satunya pengecualian tombol 'wa' (Kirim WA): payload TIDAK
+// membawa URL eksternal, hanya wa_text kalimat alert; SW sendiri
+// yang membangun https://wa.me/?text=<encodeURIComponent(teks)>
+// setelah teksnya lolos validasi panjang + bentuk di bawah.
 function safePath(url) {
   return typeof url === 'string' && url.startsWith('/') &&
     !url.startsWith('//') && !url.includes('\\') &&
@@ -95,10 +101,24 @@ function safePath(url) {
 }
 const ACTION_PATHS = ['/', '/sites', '/summary', '/report'];
 
-// Validasi actions dari payload -> [{action, title, url}] bersih,
-// maks 2, id unik. Bentuk rusak / url eksternal / id aneh dibuang
-// diam-diam; notifikasi tetap tampil tanpa tombol itu.
-function validActions(raw) {
+// Teks WA yang wajar: satu baris pendek (kalimat alert kita jauh
+// di bawah 300 karakter), tanpa karakter kontrol dan tanpa URL
+// berskema — tombol ini memforward kalimat status, bukan tautan
+// sembarang dari payload. Tidak lolos = null (tombol WA dibuang).
+function validWaText(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text || text.length > 300) return null;
+  if (/[\x00-\x1f\x7f]/.test(text)) return null;
+  if (/https?:\/\//i.test(text)) return null;
+  return text;
+}
+
+// Validasi actions dari payload -> [{action, title, url?}] bersih,
+// maks 2, id unik. Tombol 'wa' hanya lolos bila wa_text valid dan
+// tidak membawa url apa pun. Bentuk rusak / url eksternal / id
+// aneh dibuang diam-diam; notifikasi tetap tampil tanpa tombol itu.
+function validActions(raw, waText) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
   const out = [];
@@ -110,7 +130,14 @@ function validActions(raw) {
       ? item.title.trim().slice(0, 32) : '';
     if (typeof action !== 'string' ||
         !/^[a-z0-9_-]{1,32}$/i.test(action) || seen.has(action)) continue;
-    if (!title || !ACTION_PATHS.includes(item.url)) continue;
+    if (!title) continue;
+    if (action === 'wa') {
+      if (!waText) continue;
+      seen.add(action);
+      out.push({ action, title });
+      continue;
+    }
+    if (!ACTION_PATHS.includes(item.url)) continue;
     seen.add(action);
     out.push({ action, title, url: item.url });
   }
@@ -133,7 +160,8 @@ self.addEventListener('push', (event) => {
   }
   if (!data || typeof data !== 'object') data = {};
   const title = String(data.title || 'GitLab Board').slice(0, 120);
-  const actions = validActions(data.actions).slice(0, maxActions());
+  const waText = validWaText(data.wa_text);
+  const actions = validActions(data.actions, waText).slice(0, maxActions());
   const options = {
     body: String(data.body || '').slice(0, 300),
     icon: '/icons/icon-192.png',
@@ -141,8 +169,12 @@ self.addEventListener('push', (event) => {
     tag: String(data.tag || 'gb-push').slice(0, 80),
     data: {
       url: safePath(data.url),
-      // Peta id tombol -> path, divalidasi ulang saat klik.
-      actions: Object.fromEntries(actions.map(a => [a.action, a.url])),
+      // Peta id tombol -> path internal, divalidasi ulang saat klik.
+      // Tombol 'wa' tidak masuk peta ini; teksnya disimpan terpisah
+      // dan divalidasi ulang saat klik sebelum jadi URL wa.me.
+      actions: Object.fromEntries(
+        actions.filter(a => a.url).map(a => [a.action, a.url])),
+      ...(actions.some(a => a.action === 'wa') ? { wa_text: waText } : {}),
     },
   };
   if (actions.length) {
@@ -165,6 +197,18 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};
+  // Tombol Kirim WA: buka share WhatsApp di jendela baru (tab board
+  // yang terbuka tidak dibajak), URL dibangun di sini dari teks
+  // yang divalidasi ulang — bukan URL mentah dari payload.
+  if (event.action === 'wa') {
+    const waText = validWaText(data.wa_text);
+    if (waText) {
+      event.waitUntil(self.clients.openWindow(
+        'https://wa.me/?text=' + encodeURIComponent(waText)));
+      return;
+    }
+    // Teks rusak/hilang: jatuh ke perilaku badan di bawah.
+  }
   // Klik tombol: buka URL aksi itu (divalidasi ulang). Klik badan
   // (event.action kosong) / aksi tak dikenal: perilaku lama.
   const actionUrl = event.action && data.actions &&

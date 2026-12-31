@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.8-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.9-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -139,7 +139,7 @@ Bar install bisa ditutup (✕) dan tidak muncul lagi setelah ditutup
 atau setelah aplikasi terinstall (mode standalone).
 
 Keamanan service worker: hanya aset statis publik yang di-cache
-(ikon, manifest, `pwa.js`, `qr.js`, halaman offline). Respons
+(ikon, manifest, `pwa.js`, `qr.js`, `wa.js`, halaman offline). Respons
 `/api/*`, halaman login/setup, dan HTML halaman terautentikasi
 **tidak pernah** masuk cache; navigasi selalu network-first dan
 saat offline menampilkan halaman offline yang jujur, bukan data
@@ -163,7 +163,7 @@ bisa membaca isinya.
 2. Di kartu **Notifikasi push**, tap **Aktifkan notifikasi**, lalu
    **Allow/Izinkan** pada prompt browser.
 3. Tap **Tes notifikasi** — notifikasi tes harus muncul di HP,
-   lengkap dengan dua tombol contoh (**Summary** dan
+   lengkap dengan dua tombol contoh (**Kirim WA** dan
    **Lihat Sites**). Tombol **Matikan notifikasi** melepas
    perangkat ini kapan pun.
 4. Bila statusnya "izin diblokir": aktifkan izin notifikasi lewat
@@ -188,17 +188,24 @@ Sites):
   balas 404/410) dihapus otomatis.
 
 **Tombol aksi kontekstual:** tiap notifikasi membawa maks 2 tombol
-sesuai kejadiannya — situs down/pulih/SSL: **Lihat Sites** +
-**Summary**; pipeline gagal: **Lihat Pipeline** (board) +
-**Summary**; ringkasan agregat: **Summary** + halaman konteksnya
-(Sites, atau board untuk pipeline); notifikasi tes: **Summary** +
-**Lihat Sites** sebagai contoh. Klik tombol membuka/fokus halaman
-itu; klik badan notifikasi tetap membuka halaman terkait seperti
-sebelumnya. Di lockscreen Android tombol kadang baru muncul
-setelah notifikasi di-expand (tarik ke bawah / tap panah), dan
-browser tanpa dukungan tombol aksi tetap menampilkan notifikasi
-biasa. URL tombol hanya path internal board — service worker
-memvalidasi payload dan membuang tombol yang rusak/eksternal.
+sesuai kejadiannya — situs down/pulih/SSL: **Kirim WA** +
+**Lihat Sites**; ringkasan agregat situs: **Kirim WA** (kalimat
+ringkas, maks 3 domain disebut) + **Lihat Sites**; pipeline gagal:
+**Lihat Pipeline** (board) + **Summary**; ringkasan pipeline:
+**Summary** + board; notifikasi tes: **Kirim WA** + **Lihat Sites**
+sebagai contoh (teks WA-nya bilang itu contoh). Tombol **Kirim WA**
+membuka share WhatsApp dengan kalimat alert singkat terisi
+otomatis — tinggal pilih penerima/grup lalu tekan kirim di
+WhatsApp, jadi tetap forward manual, bukan kirim otomatis. Klik
+tombol lain membuka/fokus halamannya; klik badan notifikasi tetap
+membuka halaman terkait seperti sebelumnya. Di lockscreen Android
+tombol kadang baru muncul setelah notifikasi di-expand (tarik ke
+bawah / tap panah), dan browser tanpa dukungan tombol aksi tetap
+menampilkan notifikasi biasa. Keamanan: payload tidak membawa URL
+eksternal — hanya teks kalimat (`wa_text`); service worker
+memvalidasi teksnya (satu baris, maks 300 karakter, tanpa URL
+berskema) lalu membangun URL `wa.me` sendiri, dan membuang tombol
+yang rusak/eksternal. URL tombol lain hanya path internal board.
 
 **Pemeriksa berkala:** `GET|POST /api/cron/check` mem-probe situs
 aktif (homepage saja, budget ketat, SSRF guard yang sama; hasil
@@ -221,7 +228,8 @@ frontend/log), `VAPID_SUBJECT` (`mailto:…` atau URL https), dan
 `GET /api/push`. Mengganti pasangan kunci VAPID membuat semua
 subscription lama tidak berlaku — perangkat harus mengaktifkan
 ulang. Tes harness: `npm test` (vektor RFC 8291, JWT VAPID, stub
-push service, diff anti-spam, gerbang secret cron).
+push service, diff anti-spam, tombol aksi + kalimat Kirim WA,
+gerbang secret cron).
 
 ## Autentikasi TOTP
 
@@ -287,6 +295,19 @@ buat data lengkap dari dalam situs:
   dan aset `/wp-content/plugins/<slug>/` di homepage. Ini daftar
   sebagian dari luar; daftar lengkapnya dari agent Pantawlink (di
   bawah).
+- **Tombol Kirim WA di tiap kartu** (termasuk situs nonaktif):
+  membuka share WhatsApp (`wa.me/?text=…`) dengan kalimat alert
+  singkat yang sudah terisi dari status terakhir — mis.
+  "⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. Tolong dicek ya.",
+  "✅ contoh.id normal (HTTP 200), dicek 00.09 WIB.", SSL kritis
+  (<7 hari) didahulukan dari kalimat normal ("⚠️ SSL contoh.id
+  tinggal 3 hari, tolong diperpanjang ya."), belum dicek dan
+  nonaktif punya kalimat statusnya sendiri. Tinggal pilih
+  penerima/grup di WhatsApp lalu tekan kirim — ini forward manual,
+  **bukan kirim otomatis** (board tidak punya nomor tujuan dan
+  tidak mengirim apa pun sendiri). Kalimatnya dibentuk
+  `public/wa.js`, pembentuk yang sama dengan tombol Kirim WA di
+  push notification; isinya hanya domain + status + jam cek WIB.
 - **Grup manual + disabled site:** tiap situs bisa diberi label grup
   (tombol Grup per kartu, bulk set grup via centang, atau saat tambah
   situs) buat breakdown per grup. Situs bisa **dinonaktifkan**

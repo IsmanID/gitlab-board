@@ -11,7 +11,7 @@ export const config = {
   // api/cron/check dikecualikan dari gerbang sesi: pemicunya
   // cron-job.org (bukan browser) dan handler-nya sendiri yang
   // memeriksa CRON_SECRET constant-time (tanpa secret benar = 401).
-  matcher: ['/((?!login|setup|qr\\.js|favicon\\.ico|api/login|api/logout|api/setup|api/cron/check|manifest\\.webmanifest|sw\\.js|pwa\\.js|offline|icons/).*)'],
+  matcher: ['/((?!login|setup|qr\\.js|favicon\\.ico|api/login|api/logout|api/setup|api/cron/check|manifest\\.webmanifest|sw\\.js|pwa\\.js|wa\\.js|offline|icons/).*)'],
 };
 
 function normalize(s) {
