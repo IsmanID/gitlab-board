@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.9';
+const VERSION = '0.9.0-alpha.10';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
@@ -92,8 +92,9 @@ self.addEventListener('fetch', (event) => {
 // url tombol harus salah satu halaman board yang dikenal.
 // Satu-satunya pengecualian tombol 'wa' (Kirim WA): payload TIDAK
 // membawa URL eksternal, hanya wa_text kalimat alert; SW sendiri
-// yang membangun https://wa.me/?text=<encodeURIComponent(teks)>
-// setelah teksnya lolos validasi panjang + bentuk di bawah.
+// yang membangun URL WhatsApp-nya (deeplink whatsapp://send?text=
+// di HP, https://wa.me/?text= di desktop/fallback) dari teks yang
+// lolos validasi panjang + bentuk di bawah, di-encodeURIComponent.
 function safePath(url) {
   return typeof url === 'string' && url.startsWith('/') &&
     !url.startsWith('//') && !url.includes('\\') &&
@@ -171,7 +172,7 @@ self.addEventListener('push', (event) => {
       url: safePath(data.url),
       // Peta id tombol -> path internal, divalidasi ulang saat klik.
       // Tombol 'wa' tidak masuk peta ini; teksnya disimpan terpisah
-      // dan divalidasi ulang saat klik sebelum jadi URL wa.me.
+      // dan divalidasi ulang saat klik sebelum jadi URL WhatsApp.
       actions: Object.fromEntries(
         actions.filter(a => a.url).map(a => [a.action, a.url])),
       ...(actions.some(a => a.action === 'wa') ? { wa_text: waText } : {}),
@@ -197,14 +198,45 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};
-  // Tombol Kirim WA: buka share WhatsApp di jendela baru (tab board
-  // yang terbuka tidak dibajak), URL dibangun di sini dari teks
-  // yang divalidasi ulang — bukan URL mentah dari payload.
+  // Tombol Kirim WA: URL dibangun di sini dari teks yang
+  // divalidasi ulang — bukan URL mentah dari payload. Di HP coba
+  // deeplink langsung ke aplikasi (whatsapp://send?text=…) biar
+  // tidak mampir halaman perantara api.whatsapp.com; di desktop
+  // langsung wa.me (WhatsApp Web/desktop).
+  //
+  // Batas jujur jalur SW: service worker tidak punya document,
+  // jadi tidak ada pola visibilitychange/timer seperti tombol di
+  // halaman Sites, dan SW tidak bisa tahu aplikasi WhatsApp
+  // terinstall atau tidak. Satu-satunya sinyal yang ada:
+  // clients.openWindow menolak (promise reject) atau mengembalikan
+  // null untuk skema kustom yang tidak didukung browser — saat
+  // itu fallback ke wa.me. Bila browser menerima skema tapi
+  // aplikasi ternyata tidak ada, perilaku akhirnya di tangan
+  // Android/browser (halaman error/chooser), SW tidak bisa
+  // menambalnya dari sini.
   if (event.action === 'wa') {
     const waText = validWaText(data.wa_text);
     if (waText) {
-      event.waitUntil(self.clients.openWindow(
-        'https://wa.me/?text=' + encodeURIComponent(waText)));
+      const encoded = encodeURIComponent(waText);
+      const webUrl = 'https://wa.me/?text=' + encoded;
+      const ua = (self.navigator && self.navigator.userAgent) || '';
+      // UA desktop yang jelas -> wa.me langsung. UA mobile atau
+      // tidak terbaca (push praktis selalu di HP) -> coba deeplink
+      // dulu, fallback wa.me bila openWindow menolak/null.
+      const desktopUa = ua &&
+        !/Android|iPhone|iPad|iPod|Mobile|webOS|IEMobile/i.test(ua);
+      event.waitUntil((async () => {
+        if (!desktopUa) {
+          try {
+            const client = await self.clients.openWindow(
+              'whatsapp://send?text=' + encoded);
+            if (client) return;
+          } catch (_) {
+            // Skema kustom ditolak browser: fallback di bawah.
+          }
+        }
+        await self.clients.openWindow(webUrl);
+      })());
       return;
     }
     // Teks rusak/hilang: jatuh ke perilaku badan di bawah.

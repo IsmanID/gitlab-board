@@ -2109,6 +2109,11 @@ function agentLine(s){
 /* Tombol "Kirim WA" tiap kartu situs (termasuk nonaktif): membuka
    share WhatsApp dengan kalimat alert singkat dari status terakhir
    (public/wa.js, pembentuk yang sama dengan push notification).
+   Di HP langsung deeplink ke aplikasi WhatsApp (Android intent
+   berskema whatsapp + fallback wa.me bawaan browser; iOS/mobile
+   lain whatsapp:// + fallback wa.me via timer/visibilitychange
+   di GbWa.openWa) — tanpa halaman perantara api.whatsapp.com.
+   Di desktop wa.me di tab baru (WhatsApp Web/desktop).
    User memilih penerima/grup lalu menekan kirim di WhatsApp —
    forward manual, bukan kirim otomatis. Hasil probe versi lama
    tidak dipercaya, jadi kalimatnya "belum ada hasil cek". */
@@ -2123,14 +2128,34 @@ function waButton(s, oldProbe){
   const site = oldProbe ? {...s, last: null} : s;
   const text = window.GbWa ? GbWa.waText(site)
     : 'Info: ' + s.name + ' belum ada hasil cek terakhir.';
-  const href = window.GbWa ? GbWa.waUrl(text)
+  const platform = window.GbWa ? GbWa.platformOf() : 'desktop';
+  const href = window.GbWa ? GbWa.waShareUrl(text)
     : 'https://wa.me/?text=' + encodeURIComponent(text);
-  return '<a class="mini wa" href="' + esc(href) + '" target="_blank" ' +
-    'rel="noopener" data-wa="' + esc(s.id) + '" ' +
+  // Mobile: href deeplink/intent tanpa target=_blank (tab kosong
+  // sisa tidak ditinggalkan); kliknya diintersep handler di bawah
+  // buat fallback. Desktop: wa.me tab baru seperti sebelumnya.
+  const target = platform === 'desktop'
+    ? ' target="_blank" rel="noopener"' : '';
+  return '<a class="mini wa" href="' + esc(href) + '"' + target + ' ' +
+    'data-wa="' + esc(s.id) + '" data-wa-text="' + esc(text) + '" ' +
     'aria-label="Kirim alert ' + esc(s.name) + ' ke WhatsApp" ' +
     'title="Forward ke WhatsApp: ' + esc(text) + '">' +
     WA_ICON + 'Kirim WA</a>';
 }
+/* Klik Kirim WA di HP: cegat navigasi anchor biasa lalu buka via
+   GbWa.openWa (deeplink aplikasi + fallback wa.me yang aman dari
+   dobel-buka). Desktop dibiarkan default (wa.me tab baru), begitu
+   juga klik bermodifier/klik tengah buat buka tab manual. */
+document.addEventListener('click', e => {
+  const a = e.target && e.target.closest
+    ? e.target.closest('a[data-wa-text]') : null;
+  if (!a || !window.GbWa) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
+      (e.button != null && e.button > 0)) return;
+  if (GbWa.platformOf() === 'desktop') return;
+  e.preventDefault();
+  GbWa.openWa(a.dataset.waText || '');
+});
 function wpCard(s, i){
   const l = s.last;
   const oldProbe = wpIsOldProbe(s);

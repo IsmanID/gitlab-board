@@ -4,6 +4,52 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.10 — 2027-01-01
+
+Tombol Kirim WA langsung deeplink ke aplikasi WhatsApp di HP,
+tanpa halaman perantara `api.whatsapp.com`.
+
+- **Halaman Sites:** tombol **Kirim WA** tiap kartu kini membuka
+  aplikasi WhatsApp langsung di perangkat mobile — Android lewat
+  intent berskema `whatsapp` (`intent://send?text=…#Intent;
+  scheme=whatsapp;S.browser_fallback_url=<wa.me>;end`, tanpa
+  package jadi WhatsApp Business penangan skema ikut bisa kebuka;
+  bila aplikasi tidak ada, browser sendiri yang membuka fallback
+  `wa.me`, bukan halaman error skema), iOS/mobile lain (dan
+  Firefox Android, yang tidak menangani `intent://` seandal
+  Chrome) lewat `whatsapp://send?text=…` + fallback `wa.me`
+  setelah jeda 1,5 detik bila halaman tetap terlihat. Fallback
+  dibatalkan permanen begitu halaman hidden/pagehide (aplikasi
+  kebuka), termasuk bila user balik sebelum timer habis, dan
+  timer yang terlambat jauh akibat throttle background tidak
+  membuka `wa.me` kedua kalinya. Deteksi platform dari UA + UA
+  Client Hints + `maxTouchPoints` (iPadOS ber-UA Macintosh);
+  tidak dikenal = desktop. Di desktop tetap `wa.me/?text=…` di
+  tab baru (WhatsApp Web/desktop). Kalimat alert + encoding
+  tidak berubah.
+- **Push notification:** tombol **Kirim WA** di HP kini mencoba
+  deeplink `whatsapp://send?text=…` langsung dari service
+  worker; bila `clients.openWindow` menolak skema kustom itu
+  (promise reject) atau mengembalikan null, fallback ke
+  `wa.me/?text=…`. Di desktop langsung `wa.me`. Batas jujur:
+  service worker tidak punya document (tidak ada pola
+  visibilitychange/timer) dan tidak bisa tahu WhatsApp
+  terinstall atau tidak — bila browser menerima skema tapi
+  aplikasinya tidak ada, perilaku akhir di tangan
+  Android/browser. Validasi teks SW (satu baris, maks 300
+  karakter, tanpa URL berskema) tetap sama; payload tetap hanya
+  membawa `wa_text`, bukan URL.
+- Tes: deteksi platform (Android/Firefox Android/iPhone/iPadOS
+  sentuh/Mac/desktop/Client Hints), URL deeplink + intent
+  ter-encode dengan fallback `wa.me` persis di dalamnya, href per
+  platform, `openWa` mock (desktop `wa.me`, Android intent tanpa
+  timer, iOS fallback saat app tidak kebuka, tidak fallback saat
+  hidden/pagehide/timer terlambat, penolakan sinkron langsung
+  fallback tanpa dobel), halaman Sites memakai `waShareUrl` +
+  intersep klik mobile dan tidak ada URL aktif
+  `api.whatsapp.com` di aset publik, SW deeplink di HP +
+  fallback saat ditolak/null + desktop `wa.me` langsung.
+
 ## v0.9.0-alpha.9 — 2027-01-01
 
 Tombol forward alert ke WhatsApp di tiap site + di push notification.

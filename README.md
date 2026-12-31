@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.9-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.10-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -194,18 +194,28 @@ ringkas, maks 3 domain disebut) + **Lihat Sites**; pipeline gagal:
 **Lihat Pipeline** (board) + **Summary**; ringkasan pipeline:
 **Summary** + board; notifikasi tes: **Kirim WA** + **Lihat Sites**
 sebagai contoh (teks WA-nya bilang itu contoh). Tombol **Kirim WA**
-membuka share WhatsApp dengan kalimat alert singkat terisi
-otomatis — tinggal pilih penerima/grup lalu tekan kirim di
-WhatsApp, jadi tetap forward manual, bukan kirim otomatis. Klik
-tombol lain membuka/fokus halamannya; klik badan notifikasi tetap
-membuka halaman terkait seperti sebelumnya. Di lockscreen Android
-tombol kadang baru muncul setelah notifikasi di-expand (tarik ke
-bawah / tap panah), dan browser tanpa dukungan tombol aksi tetap
-menampilkan notifikasi biasa. Keamanan: payload tidak membawa URL
-eksternal — hanya teks kalimat (`wa_text`); service worker
-memvalidasi teksnya (satu baris, maks 300 karakter, tanpa URL
-berskema) lalu membangun URL `wa.me` sendiri, dan membuang tombol
-yang rusak/eksternal. URL tombol lain hanya path internal board.
+di HP membuka **langsung aplikasi WhatsApp** (deeplink
+`whatsapp://send?text=…`, tanpa halaman perantara
+`api.whatsapp.com`) dengan kalimat alert singkat terisi otomatis —
+tinggal pilih penerima/grup lalu tekan kirim di WhatsApp, jadi
+tetap forward manual, bukan kirim otomatis. Di desktop tombolnya
+membuka `wa.me` (WhatsApp Web/desktop). Bila browser menolak
+deeplink dari service worker (`clients.openWindow` menolak /
+mengembalikan null untuk skema kustom), tombolnya fallback ke
+`wa.me`; batas jujurnya, service worker tidak bisa tahu WhatsApp
+terinstall atau tidak dan tidak punya pola timer/visibility
+seperti tombol di halaman Sites, jadi bila browser menerima
+skema tapi aplikasinya tidak ada, perilaku akhir di tangan
+Android/browser. Klik tombol lain membuka/fokus halamannya; klik
+badan notifikasi tetap membuka halaman terkait seperti
+sebelumnya. Di lockscreen Android tombol kadang baru muncul
+setelah notifikasi di-expand (tarik ke bawah / tap panah), dan
+browser tanpa dukungan tombol aksi tetap menampilkan notifikasi
+biasa. Keamanan: payload tidak membawa URL eksternal — hanya teks
+kalimat (`wa_text`); service worker memvalidasi teksnya (satu
+baris, maks 300 karakter, tanpa URL berskema) lalu membangun URL
+WhatsApp-nya sendiri, dan membuang tombol yang rusak/eksternal.
+URL tombol lain hanya path internal board.
 
 **Pemeriksa berkala:** `GET|POST /api/cron/check` mem-probe situs
 aktif (homepage saja, budget ketat, SSRF guard yang sama; hasil
@@ -296,8 +306,17 @@ buat data lengkap dari dalam situs:
   sebagian dari luar; daftar lengkapnya dari agent Pantawlink (di
   bawah).
 - **Tombol Kirim WA di tiap kartu** (termasuk situs nonaktif):
-  membuka share WhatsApp (`wa.me/?text=…`) dengan kalimat alert
-  singkat yang sudah terisi dari status terakhir — mis.
+  di HP membuka **langsung aplikasi WhatsApp** tanpa halaman
+  perantara `api.whatsapp.com` — Android lewat intent berskema
+  `whatsapp` dengan fallback `wa.me` bawaan browser bila
+  aplikasinya tidak ada (Firefox Android: `whatsapp://send?text=…`
+  + fallback timer), iOS/mobile lain lewat
+  `whatsapp://send?text=…` dengan fallback `wa.me` setelah jeda
+  singkat bila aplikasi tidak kebuka (pola
+  visibilitychange/pagehide + timeout, jadi `wa.me` tidak ikut
+  kebuka bila aplikasi berhasil terbuka); di desktop membuka
+  `wa.me/?text=…` di tab baru (WhatsApp Web/desktop). Kalimat
+  alert singkatnya sudah terisi dari status terakhir — mis.
   "⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. Tolong dicek ya.",
   "✅ contoh.id normal (HTTP 200), dicek 00.09 WIB.", SSL kritis
   (<7 hari) didahulukan dari kalimat normal ("⚠️ SSL contoh.id

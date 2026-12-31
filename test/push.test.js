@@ -366,7 +366,13 @@ test('payload tiap kejadian membawa actions kontekstual maks 2', () => {
 // ---------- tombol aksi kontekstual: service worker ----------
 // sw.js di-load di vm dengan self/clients/registration palsu,
 // event push + notificationclick disimulasikan persis bentuknya.
-function loadSw({ maxActions = 2, showImpl = null, clients = [] } = {}) {
+const UA_ANDROID_SW = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) ' +
+  'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36';
+const UA_DESKTOP_SW = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ' +
+  'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+
+function loadSw({ maxActions = 2, showImpl = null, clients = [],
+  userAgent = UA_ANDROID_SW, openWindowImpl = null } = {}) {
   // maxActions null = Notification tidak ada sama sekali di scope SW.
   const listeners = {};
   const shown = [];
@@ -375,6 +381,7 @@ function loadSw({ maxActions = 2, showImpl = null, clients = [] } = {}) {
   const focused = [];
   const self = {
     location: { origin: 'https://board.example' },
+    navigator: { userAgent },
     addEventListener: (name, fn) => { listeners[name] = fn; },
     skipWaiting: () => {},
     registration: {
@@ -392,11 +399,20 @@ function loadSw({ maxActions = 2, showImpl = null, clients = [] } = {}) {
         navigate: async target => { navigated.push(target); },
         focus: async () => { focused.push(url); },
       })),
-      openWindow: async target => { opened.push(target); },
+      // Meniru clients.openWindow asli: resolve WindowClient
+      // (truthy) bila jendela kebuka; openWindowImpl bisa menolak
+      // (skema kustom tidak didukung) / resolve null buat tes
+      // fallback deeplink WA.
+      openWindow: async target => {
+        opened.push(target);
+        if (openWindowImpl) return openWindowImpl(target);
+        return { url: target };
+      },
     },
   };
   const sandbox = {
     self, console, URL, Set, Object, Array, Number, String, Promise,
+    navigator: { userAgent },
     caches: { open: async () => ({ addAll: async () => {}, put: async () => {} }),
       keys: async () => [], delete: async () => true,
       match: async () => undefined },
@@ -557,7 +573,7 @@ test('SW: showNotification menolak actions -> ulang tanpa tombol',
     assert.equal(calls[1].title, 'Situs down');
   });
 
-test('SW: tombol Kirim WA membuka wa.me dari wa_text ter-encode',
+test('SW: tombol Kirim WA di HP deeplink whatsapp:// dari wa_text ter-encode',
   async () => {
     const sw = loadSw({ clients: ['https://board.example/sites'] });
     const text = '⚠️ a.id down (HTTP 500), dicek 00.09 WIB. ' +
@@ -574,10 +590,11 @@ test('SW: tombol Kirim WA membuka wa.me dari wa_text ter-encode',
     assert.deepEqual(n.options.data, {
       url: '/sites', actions: { sites: '/sites' }, wa_text: text,
     });
-    // Klik Kirim WA: jendela baru wa.me (tab board tidak dibajak).
+    // Klik Kirim WA di HP: deeplink langsung ke aplikasi, tanpa
+    // halaman perantara api.whatsapp.com/wa.me.
     await sw.dispatchClick(n.options, 'wa');
     assert.deepEqual(sw.opened,
-      ['https://wa.me/?text=' + encodeURIComponent(text)]);
+      ['whatsapp://send?text=' + encodeURIComponent(text)]);
     assert.deepEqual(sw.navigated, []);
     // Klik badan tetap perilaku lama.
     await sw.dispatchClick(n.options, '');
@@ -602,7 +619,7 @@ test('SW: wa_text rusak/URL mentah -> tombol WA dibuang aman',
       assert.equal(n.options.data.wa_text, undefined);
     }
     // Action WA yang menyelundupkan url eksternal: url diabaikan,
-    // yang dibuka tetap wa.me dari teks valid.
+    // yang dibuka tetap deeplink WhatsApp dari teks valid.
     const n = await sw.dispatchPush({
       title: 'Situs down', body: 'x', url: '/sites', tag: 't',
       wa_text: '⚠️ a.id down, tolong dicek ya.',
@@ -612,7 +629,7 @@ test('SW: wa_text rusak/URL mentah -> tombol WA dibuang aman',
       ],
     });
     await sw.dispatchClick(n.options, 'wa');
-    assert.deepEqual(sw.opened, ['https://wa.me/?text=' +
+    assert.deepEqual(sw.opened, ['whatsapp://send?text=' +
       encodeURIComponent('⚠️ a.id down, tolong dicek ya.')]);
     // Data klik yang dimanipulasi (teks jadi URL): jatuh ke badan.
     await sw.dispatchClick(
@@ -632,4 +649,49 @@ test('SW: maxActions 1 pada kejadian situs menyisakan Kirim WA',
     assert.deepEqual(n.options.actions,
       [{ action: 'wa', title: 'Kirim WA' }]);
     assert.equal(n.options.data.wa_text, '⚠️ a.id down, tolong dicek ya.');
+  });
+
+test('SW: deeplink WA ditolak/null -> fallback wa.me; desktop wa.me langsung',
+  async () => {
+    const text = '⚠️ a.id down, tolong dicek ya.';
+    const deep = 'whatsapp://send?text=' + encodeURIComponent(text);
+    const web = 'https://wa.me/?text=' + encodeURIComponent(text);
+    const payload = {
+      title: 'Situs down', body: 'a down', url: '/sites', tag: 't',
+      wa_text: text, actions: [WA_BTN, SITES_BTN],
+    };
+
+    // Browser menolak skema kustom dari SW (promise reject).
+    const menolak = loadSw({
+      openWindowImpl: async target => {
+        if (target.startsWith('whatsapp://')) {
+          throw new TypeError('skema tidak didukung');
+        }
+        return { url: target };
+      },
+    });
+    const n1 = await menolak.dispatchPush(payload);
+    await menolak.dispatchClick(n1.options, 'wa');
+    assert.deepEqual(menolak.opened, [deep, web]);
+
+    // openWindow resolve null (tidak ada jendela kebuka).
+    const nol = loadSw({
+      openWindowImpl: async target =>
+        target.startsWith('whatsapp://') ? null : { url: target },
+    });
+    const n2 = await nol.dispatchPush(payload);
+    await nol.dispatchClick(n2.options, 'wa');
+    assert.deepEqual(nol.opened, [deep, web]);
+
+    // Desktop: langsung wa.me, deeplink tidak dicoba.
+    const desk = loadSw({ userAgent: UA_DESKTOP_SW });
+    const n3 = await desk.dispatchPush(payload);
+    await desk.dispatchClick(n3.options, 'wa');
+    assert.deepEqual(desk.opened, [web]);
+
+    // Deeplink berhasil (resolve client): wa.me tidak ikut kebuka.
+    const okSw = loadSw();
+    const n4 = await okSw.dispatchPush(payload);
+    await okSw.dispatchClick(n4.options, 'wa');
+    assert.deepEqual(okSw.opened, [deep]);
   });
