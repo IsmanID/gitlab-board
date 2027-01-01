@@ -4,6 +4,51 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.18 — 2027-01-01
+
+Perbaikan bug editor template WhatsApp alpha.17, laporan user:
+"gua dah ubah template nya (muncul info diubah) tapi tombol
+simpannya disabled."
+
+- **Akar masalah:** tombol **Simpan template** (dan **Reset semua
+  ke bawaan**) ikut dikunci `wpBusy`, flag sibuk cek/mutasi situs.
+  Auto-check situs basi berjalan lama, jadi editan valid pun
+  tombolnya mati selama cek jalan; lebih parah, `wpMutate`
+  selesai tanpa me-refresh editor, jadi tombol **tetap mati
+  sesudah cek selesai** sampai user mengetik lagi. Tereproduksi
+  persis di harness browser: data situs basi, auto-check tertahan,
+  edit satu template valid → badge "Diubah — belum disimpan",
+  Simpan disabled, dan tetap disabled sesudah cek dilepas.
+  Template bawaan semua jenis terbukti lolos validasinya sendiri
+  (emoji, placeholder, tanda baca) — bukan itu sebabnya.
+- **Perbaikan:** Simpan/Reset sekarang hanya dikunci validasi +
+  simpan/reset template sendiri yang sedang antre/jalan
+  (`waTplBusy`), tidak lagi `wpBusy`. Edit valid langsung
+  mengaktifkan Simpan walau cek situs masih jalan; kliknya antre
+  menunggu cek selesai lalu langsung terkirim (tidak hilang,
+  tidak balapan mutasi), dengan keterangan "Menunggu cek situs
+  selesai, lalu template langsung disimpan" di dekat tombol.
+  `wpMutate` selesai sekarang me-refresh editor. Status dirty
+  dihitung dari isi kolom vs tersimpan (bukan flag lengket), dan
+  editan yang dibuat selagi antre/simpan tidak ditimpa hasil
+  simpan. Reset jenis ini lalu Simpan juga aktif seperti biasa.
+- **Invalid tetap disabled, alasannya jelas:** template tidak
+  valid (URL berskema, token, >300 karakter, multi-baris) tetap
+  menonaktifkan Simpan, sekarang dengan alasan + nama jenisnya
+  tampil di dekat tombol ("Belum bisa disimpan — SSL kritis:
+  Template tidak boleh memuat URL berskema."), selain error
+  per-kolom yang sudah ada.
+- Tes: harness browser mobile 390px + desktop dengan auto-check
+  tertahan — edit valid Simpan aktif, klik antre lalu tersimpan
+  begitu cek selesai, badge jadi Custom tersimpan dan kalimat
+  tombol kartu berubah, edit kecil jenis lain, invalid URL
+  disabled + alasan di dekat tombol lalu aktif lagi sesudah
+  diperbaiki, reset jenis ini + simpan kembali Bawaan, reset
+  semua lewat dialog konfirmasi, tanpa overflow horizontal.
+  `npm test` hijau (termasuk tes baru: bawaan semua jenis lolos
+  validasi sendiri + edit kecil valid, dan Simpan tidak dikunci
+  `wpBusy`), `node --check` semua file JS yang diubah.
+
 ## v0.9.0-alpha.17 — 2027-01-01
 
 Pengaturan template pesan WhatsApp, atas permintaan user:

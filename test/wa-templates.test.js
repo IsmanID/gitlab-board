@@ -175,6 +175,53 @@ test('validasi: satu baris, maks 300, tanpa skema URL/token', () => {
   assert.deepEqual(wa.sanitizeWaTemplates('bukan objek'), {});
 });
 
+test('bawaan semua jenis lolos validasi sendiri + edit kecil valid', () => {
+  // alpha.18: default (emoji, placeholder, tanda baca, "<7") tidak
+  // boleh gagal validasinya sendiri — itu akan mengunci Simpan
+  // sejak editor dibuka. Edit kecil apa pun tetap valid.
+  for (const key of wa.WA_TEMPLATE_KEYS) {
+    const def = wa.WA_DEFAULT_TEMPLATES[key];
+    const v = wa.validateWaTemplate(def);
+    assert.equal(v.ok, true, key + ': ' + v.error);
+    assert.deepEqual(v.unknown, [], key);
+    for (const edited of [
+      def + ' Makasih.',
+      def.replace(/\.$/, '!'),
+      'Halo tim, ' + def.charAt(0).toLowerCase() + def.slice(1),
+      '',
+    ]) {
+      assert.equal(wa.validateWaTemplate(edited).ok, true,
+        key + ' edit: ' + edited);
+    }
+  }
+});
+
+test('editor alpha.18: Simpan tidak dikunci wpBusy, alasan tampil', () => {
+  const root = path.join(__dirname, '..');
+  const page = fs.readFileSync(
+    path.join(root, 'public', 'index.html'), 'utf8');
+  // Akar bug alpha.17: Simpan/Reset dikunci wpBusy (auto-check
+  // situs lama) dan tidak di-refresh sesudah sibuk lepas, jadi
+  // badge Diubah tapi tombol mati terus. Sekarang hanya validasi
+  // + simpan/reset template sendiri (waTplBusy) yang mengunci.
+  assert.match(page,
+    /\$\('waTplSave'\)\.disabled = invalid\.length > 0 \|\| waTplBusy;/);
+  assert.match(page, /\$\('waTplResetAll'\)\.disabled = waTplBusy;/);
+  assert.doesNotMatch(page, /waTplSave'\)\.disabled = [^;]*wpBusy/);
+  assert.doesNotMatch(page, /waTplResetAll'\)\.disabled = [^;]*wpBusy/);
+  // Klik saat cek situs jalan antre lalu terkirim, bukan hilang.
+  assert.match(page, /waTplRunWhenIdle/);
+  assert.match(page, /Menunggu cek situs selesai, lalu template langsung/);
+  // Invalid: alasan + nama jenisnya di dekat tombol (waTplState),
+  // bukan cuma error di kolom yang bisa jauh dari tombol.
+  assert.match(page, /'Belum bisa disimpan — ' \+ invalid\.join/);
+  assert.match(page, /id="waTplState" role="status"/);
+  // wpMutate selesai -> editor di-refresh (anti nyangkut disabled).
+  const iMutate = page.indexOf('async function wpMutate');
+  const mutate = page.slice(iMutate, iMutate + 700);
+  assert.match(mutate, /wpBusy = false;[\s\S]*refreshWaTplState\(\);/);
+});
+
 test('push wa_text custom: satuan + agregat lewat monitor', () => {
   const templates = {
     down: 'Tolong cek {domain} ({http}) {waktu}.',

@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.17-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.18-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -257,7 +257,14 @@ Vercel baru. Hasilnya dipakai tombol Kirim WA tiap kartu Sites,
 halaman forward `/wa-forward` yang menampilkannya. Pemeriksa
 berkala membaca template dengan cache 60 detik; bila
 penyimpanan gagal dibaca, notifikasi tetap jalan memakai cache
-terakhir atau kalimat bawaan.
+terakhir atau kalimat bawaan. Sejak alpha.18 tombol **Simpan
+template** aktif untuk editan valid walau cek situs otomatis
+sedang jalan (kliknya antre dan langsung terkirim begitu cek
+selesai, dengan keterangan menunggu di dekat tombol) — sebelumnya
+tombol ikut terkunci flag sibuk cek situs dan bisa nyangkut
+disabled sesudah cek selesai. Template tidak valid tetap
+menonaktifkan Simpan, sekarang dengan alasan + nama jenisnya
+tampil di dekat tombol, bukan cuma di kolomnya.
 
 **Pemeriksa berkala:** `GET|POST /api/cron/check` mem-probe situs
 aktif (homepage saja, budget ketat, SSRF guard yang sama; hasil

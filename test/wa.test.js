@@ -669,18 +669,18 @@ test('halaman /wa-test: tombol A–F berlabel, info perangkat, auth gate', () =>
     path.join(root, 'public', 'summary.html'), 'utf8');
   assert.match(summary, /href="\/wa-test"/);
 
-  // Versi alpha.17 konsisten di semua permukaan.
+  // Versi alpha.18 konsisten di semua permukaan.
   const pkg = JSON.parse(
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.9.0-alpha.17');
-  assert.match(page, /v0\.9\.0-alpha\.17/);
+  assert.equal(pkg.version, '0.9.0-alpha.18');
+  assert.match(page, /v0\.9\.0-alpha\.18/);
   for (const f of ['lib/core.js', 'public/sw.js',
     'public/wa-forward.html']) {
     assert.ok(fs.readFileSync(path.join(root, f), 'utf8')
-      .includes('0.9.0-alpha.17'), f);
+      .includes('0.9.0-alpha.18'), f);
   }
   assert.ok(fs.readFileSync(path.join(root, 'README.md'), 'utf8')
-    .includes('versi-0.9.0--alpha.17'));
+    .includes('versi-0.9.0--alpha.18'));
 });
 
 // ---------- halaman forward /wa-forward (alpha.15/16) ----------
@@ -774,7 +774,7 @@ test('halaman /wa-forward: teks, tombol besar intent B, share, manual tanpa auto
   assert.match(page, /overflow-wrap:anywhere/);
   assert.match(page, /@media \(max-width:360px\)/);
   assert.match(page, /@media \(prefers-reduced-motion:reduce\)/);
-  assert.match(page, /v0\.9\.0-alpha\.17/);
+  assert.match(page, /v0\.9\.0-alpha\.18/);
 });
 
 

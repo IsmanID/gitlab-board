@@ -453,6 +453,10 @@
   .wa-tpl-err{font-size:12.5px;color:var(--fail);overflow-wrap:anywhere}
   .wa-tpl-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .wa-tpl-actions .sp{flex:1}
+  /* alpha.18: alasan Simpan nonaktif/menunggu tampil di dekat tombol */
+  .wa-tpl-actions .hint{flex:1 1 220px;overflow-wrap:anywhere}
+  .wa-tpl-actions .hint.err{color:var(--fail);font-weight:600}
+  .wa-tpl-actions .hint.wait{color:var(--pend);font-weight:600}
   .wp-toolbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
     box-shadow:var(--shadow-sm);padding:12px 16px;display:flex;align-items:center;
     gap:8px;flex-wrap:wrap}
@@ -816,10 +820,12 @@
             <div class="wa-tpl-chips" id="waTplChips"></div>
             <div class="wa-tpl-grid" id="waTplGrid"></div>
             <div class="wa-tpl-actions">
-              <button class="btn primary" id="waTplSave" type="button">Simpan template</button>
-              <button class="btn" id="waTplResetAll" type="button">Reset semua ke bawaan</button>
-              <span class="sp"></span>
-              <span class="hint" id="waTplState"></span>
+              <button class="btn primary" id="waTplSave" type="button"
+                aria-describedby="waTplState">Simpan template</button>
+              <button class="btn" id="waTplResetAll" type="button"
+                aria-describedby="waTplState">Reset semua ke bawaan</button>
+              <span class="hint" id="waTplState" role="status"
+                aria-live="polite"></span>
             </div>
           </div>
         </div>
@@ -2078,6 +2084,19 @@ const WA_TPL_FIELDS = [
 ];
 let waTplDirty = false;
 let waTplActiveKey = 'down';
+/* alpha.18 — akar bug "Diubah tapi Simpan disabled": tombol Simpan
+   alpha.17 ikut dikunci wpBusy (flag sibuk cek/mutasi situs).
+   Auto-check situs basi berjalan lama, jadi edit valid pun tombolnya
+   mati; lebih parah, wpMutate selesai tanpa refresh editor, jadi
+   tombol tetap mati sesudah cek selesai sampai user mengetik lagi.
+   Sekarang Simpan/Reset hanya dikunci waTplBusy (simpan/reset
+   template sendiri yang sedang jalan/antre) + validasi. Klik saat
+   cek situs masih jalan = antre: menunggu wpBusy lepas, lalu
+   langsung terkirim (lihat waTplRunWhenIdle), dengan alasan
+   menunggu tampil di dekat tombol. */
+let waTplBusy = false;    // simpan/reset template sedang antre/jalan
+let waTplWaiting = false; // antre menunggu cek situs selesai
+let waTplReady = false;   // editor terbangun (wa.js cukup baru)
 function waTplDefaults(){
   return (window.GbWa && GbWa.WA_DEFAULT_TEMPLATES) ||
     (wpData && wpData.wa_template_defaults) || {};
@@ -2111,7 +2130,9 @@ function waTplPreviewHtml(key, value){
 }
 function refreshWaTplField(key){
   const el = $('waTpl-' + key);
-  if (!el || !window.GbWa || !GbWa.validateWaTemplate) return true;
+  if (!el || !window.GbWa || !GbWa.validateWaTemplate) {
+    return {ok: true, changed: false, error: null};
+  }
   const value = el.value;
   const check = GbWa.validateWaTemplate(value);
   const isDefault = !value.trim() ||
@@ -2138,21 +2159,48 @@ function refreshWaTplField(key){
   $('waTplErr-' + key).textContent = check.ok ? '' : check.error;
   el.classList.toggle('invalid', !check.ok);
   el.setAttribute('aria-invalid', String(!check.ok));
-  return check.ok;
+  return {ok: check.ok, changed, error: check.error};
 }
 function refreshWaTplState(){
-  let valid = true;
-  WA_TPL_FIELDS.forEach(([key]) => {
-    if (!refreshWaTplField(key)) valid = false;
+  const stateEl = $('waTplState');
+  if (!waTplReady) {
+    $('waTplSave').disabled = true;
+    $('waTplResetAll').disabled = true;
+    return;
+  }
+  const invalid = [];
+  let anyChanged = false;
+  WA_TPL_FIELDS.forEach(([key, label]) => {
+    const r = refreshWaTplField(key);
+    if (!r.ok) invalid.push(label + ': ' + r.error);
+    if (r.changed) anyChanged = true;
   });
-  $('waTplSave').disabled = !valid || wpBusy;
-  $('waTplResetAll').disabled = wpBusy;
+  // Dirty dihitung dari kolom vs tersimpan, bukan flag lengket:
+  // edit yang dibatalkan persis ke nilai tersimpan = tidak dirty.
+  waTplDirty = anyChanged;
+  /* Simpan aktif untuk template valid yang diubah — TIDAK dikunci
+     wpBusy lagi (alpha.18, lihat catatan waTplBusy). Yang menon-
+     aktifkan hanya template tidak valid atau simpan/reset template
+     sendiri yang sedang antre/jalan, dan alasannya selalu tampil
+     di dekat tombol (stateEl), bukan cuma di kolom yang jauh. */
+  $('waTplSave').disabled = invalid.length > 0 || waTplBusy;
+  $('waTplResetAll').disabled = waTplBusy;
   const customCount = Object.keys(waTplSaved()).length;
-  $('waTplState').textContent = waTplDirty
-    ? 'Ada perubahan belum disimpan.'
-    : customCount
-      ? customCount + ' jenis memakai template custom tersimpan.'
-      : 'Semua jenis memakai kalimat bawaan.';
+  stateEl.className = 'hint' +
+    (invalid.length ? ' err' : waTplWaiting ? ' wait' : '');
+  stateEl.textContent = waTplWaiting
+    ? 'Menunggu cek situs selesai, lalu template langsung ' +
+      'disimpan — jangan tutup halaman ini.'
+    : invalid.length
+      ? 'Belum bisa disimpan — ' + invalid.join(' ')
+      : waTplBusy
+        ? 'Menyimpan template…'
+        : waTplDirty
+          ? 'Ada perubahan belum disimpan — tombol Simpan ' +
+            'template aktif.'
+          : customCount
+            ? customCount + ' jenis memakai template custom tersimpan.'
+            : 'Semua jenis memakai kalimat bawaan.';
 }
 function buildWaTplEditor(){
   const grid = $('waTplGrid');
@@ -2163,8 +2211,13 @@ function buildWaTplEditor(){
       'di versi halaman ini. Muat ulang halaman untuk memperbarui.</p>';
     $('waTplSave').disabled = true;
     $('waTplResetAll').disabled = true;
+    $('waTplState').textContent =
+      'Belum bisa disimpan — editor belum tersedia di versi ' +
+      'halaman ini, muat ulang halaman.';
+    $('waTplState').className = 'hint err';
     return;
   }
+  waTplReady = true;
   $('waTplChips').innerHTML = GbWa.WA_PLACEHOLDERS.map(name =>
     '<button class="wa-tpl-chip" type="button" data-wa-tpl-chip="' +
     esc(name) + '">{' + esc(name) + '}</button>').join('');
@@ -2228,7 +2281,36 @@ function syncWaTplEditor(force){
   waTplDirty = false;
   refreshWaTplState();
 }
+/* Jalankan simpan/reset template tanpa balapan mutasi situs:
+   wpMutate menolak diam-diam bila wpBusy (cek situs jalan), jadi
+   di sini kita antre — tunggu wpBusy lepas, baru kirim; bila cek
+   lain keburu mulai duluan (wpAction balik undefined), antre lagi.
+   Balikin data respons, atau null bila server menolak/gagal
+   (pesannya sudah ditampilkan wpMutate). */
+async function waTplRunWhenIdle(body, busyText){
+  waTplBusy = true;
+  try {
+    for (;;) {
+      while (wpBusy) {
+        if (!waTplWaiting) {
+          waTplWaiting = true;
+          refreshWaTplState();
+        }
+        await new Promise(r => setTimeout(r, 250));
+      }
+      waTplWaiting = false;
+      refreshWaTplState();
+      const data = await wpAction(body, busyText);
+      if (data !== undefined) return data;
+    }
+  } finally {
+    waTplBusy = false;
+    waTplWaiting = false;
+    refreshWaTplState();
+  }
+}
 $('waTplSave').addEventListener('click', async () => {
+  if (waTplBusy) return;
   const templates = {};
   for (const [key, label] of WA_TPL_FIELDS) {
     const value = waTplFieldValue(key);
@@ -2236,21 +2318,29 @@ $('waTplSave').addEventListener('click', async () => {
     if (!check.ok) {
       wpMsg('Template ' + label + ' tidak valid: ' + check.error, false);
       setWaTplOpen(true);
+      refreshWaTplState();
       $('waTpl-' + key).focus();
       return;
     }
     templates[key] = value;
   }
-  const data = await wpAction(
+  const data = await waTplRunWhenIdle(
     {action: 'wa_templates_save', templates}, 'Simpan template WhatsApp');
   if (data) {
-    waTplDirty = false;
-    syncWaTplEditor(true);
+    /* Kolom yang diedit lagi selagi antre/simpan tidak ditimpa:
+       sinkron paksa hanya bila isi kolom masih persis snapshot
+       yang barusan tersimpan; selain itu editan baru tetap dirty
+       di atas nilai tersimpan yang baru. */
+    const untouched = WA_TPL_FIELDS.every(([key]) =>
+      waTplFieldValue(key) === templates[key]);
+    if (untouched) syncWaTplEditor(true);
+    else refreshWaTplState();
     wpMsg('Template pesan WhatsApp tersimpan — dipakai tombol Kirim WA ' +
       'kartu situs dan notifikasi push berikutnya.', true);
   }
 });
 $('waTplResetAll').addEventListener('click', async () => {
+  if (waTplBusy) return;
   const ok = await askConfirm({
     title: 'Reset semua template WhatsApp?',
     message: 'Semua jenis pesan kembali ke kalimat bawaan. ' +
@@ -2258,11 +2348,17 @@ $('waTplResetAll').addEventListener('click', async () => {
     confirmLabel: 'Reset semua', danger: true,
   });
   if (!ok) return;
-  const data = await wpAction(
+  const snapshot = {};
+  WA_TPL_FIELDS.forEach(([key]) => {
+    snapshot[key] = waTplFieldValue(key);
+  });
+  const data = await waTplRunWhenIdle(
     {action: 'wa_templates_reset'}, 'Reset template WhatsApp');
   if (data) {
-    waTplDirty = false;
-    syncWaTplEditor(true);
+    const untouched = WA_TPL_FIELDS.every(([key]) =>
+      waTplFieldValue(key) === snapshot[key]);
+    if (untouched) syncWaTplEditor(true);
+    else refreshWaTplState();
     wpMsg('Template pesan WhatsApp direset ke kalimat bawaan.', true);
   }
 });
@@ -2805,6 +2901,10 @@ async function wpMutate(fn, busyText){
     wpBusy = false;
     setBusy(false);
     renderWp();
+    // alpha.18: editor template ikut di-refresh sesudah sibuk
+    // lepas — tanpa ini tombol Simpan nyangkut disabled sesudah
+    // auto-check selesai (bug alpha.17).
+    refreshWaTplState();
   }
 }
 function wpAction(body, busyText){
