@@ -616,7 +616,7 @@ test('halaman /wa-test: tombol A–F berlabel, info perangkat, auth gate', () =>
   assert.match(page, /Tap <b>satu-satu<\/b>/);
   assert.match(page, /huruf mana yang masuk aplikasi WhatsApp/);
   assert.match(page, /tombol Kirim WA Sites tetap/);
-  assert.match(page, /\/wa-forward \(alpha\.15\)/);
+  assert.match(page, /\/wa-forward \(manual, alpha\.16\)/);
 
   // A memanggil navigator.share({text}) langsung; B–F href dari
   // builder bersama tanpa preventDefault/timer (persis tombol
@@ -669,26 +669,29 @@ test('halaman /wa-test: tombol A–F berlabel, info perangkat, auth gate', () =>
     path.join(root, 'public', 'summary.html'), 'utf8');
   assert.match(summary, /href="\/wa-test"/);
 
-  // Versi alpha.15 konsisten di semua permukaan.
+  // Versi alpha.16 konsisten di semua permukaan.
   const pkg = JSON.parse(
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.9.0-alpha.15');
-  assert.match(page, /v0\.9\.0-alpha\.15/);
+  assert.equal(pkg.version, '0.9.0-alpha.16');
+  assert.match(page, /v0\.9\.0-alpha\.16/);
   for (const f of ['lib/core.js', 'public/sw.js',
     'public/wa-forward.html']) {
     assert.ok(fs.readFileSync(path.join(root, f), 'utf8')
-      .includes('0.9.0-alpha.15'), f);
+      .includes('0.9.0-alpha.16'), f);
   }
   assert.ok(fs.readFileSync(path.join(root, 'README.md'), 'utf8')
-    .includes('versi-0.9.0--alpha.15'));
+    .includes('versi-0.9.0--alpha.16'));
 });
 
-// ---------- halaman forward /wa-forward (alpha.15) ----------
+// ---------- halaman forward /wa-forward (alpha.15/16) ----------
 // Bukti user 2027-01-01: semua varian /wa-test A–F masuk
 // aplikasi dari halaman, tombol notifikasi tetap tidak.
 // Sebabnya konteks: SW tanpa document/gesture, Chrome
 // membatasi openWindow skema kustom/intent dari SW. Tombol
-// notifikasi sekarang membuka halaman forward internal.
+// notifikasi membuka halaman forward internal. Alpha.16:
+// user minta halaman itu berhenti di situ saja di mobile —
+// jangan auto masuk WhatsApp, dia yang manual tap tombol
+// besarnya. Auto-intent saat load dicabut semua platform.
 
 test('validWaText + waForwardUrl: satu baris, maks 300, tanpa skema', () => {
   const text = '⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. ' +
@@ -715,7 +718,7 @@ test('validWaText + waForwardUrl: satu baris, maks 300, tanpa skema', () => {
     text);
 });
 
-test('halaman /wa-forward: teks, tombol besar intent B, share, auto sekali', () => {
+test('halaman /wa-forward: teks, tombol besar intent B, share, manual tanpa auto', () => {
   const root = path.join(__dirname, '..');
   const page = fs.readFileSync(
     path.join(root, 'public', 'wa-forward.html'), 'utf8');
@@ -748,18 +751,21 @@ test('halaman /wa-forward: teks, tombol besar intent B, share, auto sekali', () 
   assert.match(page, /navigator\.share\(\{ text: text \}\)/);
   assert.match(page, /Menu share tidak tersedia/);
 
-  // Auto-coba intent sekali saat load (Android jalur intent),
-  // penanda tried=1 via replaceState supaya Back/reload tidak
-  // memantul; keterangan tombol besar bila auto diblokir.
-  assert.match(page,
-    /GbWa\.waUsesIntent\(\) && params\.get\('tried'\) !== '1'/);
-  assert.match(page, /history\.replaceState/);
-  assert.match(page, /&tried=1/);
-  assert.match(page, /location\.href = GbWa\.waIntentUrl\(text\)/);
-  assert.match(page, /Mencoba membuka WhatsApp/);
+  // Alpha.16 manual penuh: TIDAK ada auto-intent/deeplink
+  // saat load di platform mana pun — tanpa penanda tried,
+  // tanpa replaceState, tanpa navigasi script, tanpa timer
+  // pembuka WhatsApp. Teks halaman jujur: berhenti di sini,
+  // tap tombol besar untuk lanjut.
+  assert.ok(!page.includes('tried'), 'penanda auto lama harus hilang');
+  assert.ok(!page.includes('replaceState'));
+  assert.ok(!page.includes('location.href'));
+  assert.ok(!page.includes('location.assign'));
+  assert.ok(!page.includes('location.replace'));
+  assert.ok(!page.includes('Mencoba membuka WhatsApp'));
+  assert.match(page, /tidak membuka WhatsApp/);
   assert.match(page, /tap tombol Kirim WA besar/);
   // iOS/desktop menyesuaikan jalur wa.js existing (status +
-  // href waShareUrl di atas), bukan auto-intent Android.
+  // href waShareUrl di atas), tetap manual.
   assert.match(page, /WhatsApp Web\/desktop/);
 
   // Mobile tanpa overflow + reduced-motion aman.
@@ -768,7 +774,81 @@ test('halaman /wa-forward: teks, tombol besar intent B, share, auto sekali', () 
   assert.match(page, /overflow-wrap:anywhere/);
   assert.match(page, /@media \(max-width:360px\)/);
   assert.match(page, /@media \(prefers-reduced-motion:reduce\)/);
-  assert.match(page, /v0\.9\.0-alpha\.15/);
+  assert.match(page, /v0\.9\.0-alpha\.16/);
+});
+
+
+test('load /wa-forward tidak menavigasi sendiri (Android/iOS/desktop)', () => {
+  // Harness: jalankan script inline halaman apa adanya dengan
+  // DOM/location/history/timer jebakan. Load harus berhenti di
+  // halaman forward: nol navigasi ke intent/whatsapp/wa.me,
+  // nol timer, tombol besar href-nya persis jalur terbukti.
+  const vm = require('node:vm');
+  const root = path.join(__dirname, '..');
+  const page = fs.readFileSync(
+    path.join(root, 'public', 'wa-forward.html'), 'utf8');
+  const inline = page.match(
+    /<script src="\/wa\.js"><\/script>\s*<script>([\s\S]*?)<\/script>/)[1];
+  const text = '⚠️ contoh.id down (HTTP 500), dicek 00.09 WIB. ' +
+    'Tolong dicek ya.';
+  const cases = [
+    ['android', UA_ANDROID, wa.waIntentUrl(text)],
+    ['ios', UA_IPHONE, wa.waDeepUrl(text)],
+    ['desktop', UA_DESKTOP, wa.waUrl(text)],
+  ];
+  for (const [label, ua, expectedHref] of cases) {
+    const env = { userAgent: ua };
+    const els = {};
+    const el = (id) => els[id] || (els[id] = {
+      id, textContent: '', className: '', hidden: false,
+      disabled: false, href: '#', listeners: {},
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+    });
+    const navigations = [];
+    const timers = [];
+    const location = {
+      pathname: '/wa-forward',
+      search: '?text=' + encodeURIComponent(text),
+      assign: (u) => navigations.push(u),
+      replace: (u) => navigations.push(u),
+    };
+    Object.defineProperty(location, 'href', {
+      get: () => 'https://board.example/wa-forward',
+      set: (u) => navigations.push(u),
+    });
+    const sandbox = {
+      console, URLSearchParams,
+      document: {
+        getElementById: el, visibilityState: 'visible',
+        addEventListener: () => {}, removeEventListener: () => {},
+      },
+      location,
+      history: {
+        replaceState: (...a) => navigations.push('replaceState:' + a[2]),
+        pushState: (...a) => navigations.push('pushState:' + a[2]),
+      },
+      navigator: { userAgent: ua, share: async () => {} },
+      setTimeout: (fn, ms) => { timers.push(ms); return timers.length; },
+      clearTimeout: () => {},
+      // GbWa asli, env platform disuntikkan per kasus (di
+      // browser env-nya navigator halaman itu sendiri).
+      GbWa: {
+        validWaText: wa.validWaText,
+        waShareUrl: (t) => wa.waShareUrl(t, env),
+        platformOf: () => wa.platformOf(env),
+        waUsesIntent: () => wa.waUsesIntent(env),
+        armWaFallback: (t) => wa.armWaFallback(t, { env }),
+      },
+    };
+    vm.runInNewContext(inline, sandbox, { filename: 'wa-forward-inline.js' });
+    assert.deepEqual(navigations, [], label + ': load tidak boleh navigasi');
+    assert.deepEqual(timers, [], label + ': load tidak boleh pasang timer');
+    assert.equal(el('waText').textContent, text, label);
+    assert.equal(el('sendBtn').href, expectedHref, label);
+    assert.match(el('status').textContent, /Tap tombol Kirim WA besar/,
+      label);
+    assert.equal(typeof el('shareBtn').listeners.click, 'function', label);
+  }
 });
 
 test('/wa-forward auth gate + login kembali ke tujuan, functions <= 12', () => {

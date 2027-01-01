@@ -10,7 +10,7 @@
 //
 // VERSION harus sama dengan APP_VERSION di lib/core.js: nama cache ikut
 // versi, cache lama dibersihkan saat activate.
-const VERSION = '0.9.0-alpha.15';
+const VERSION = '0.9.0-alpha.16';
 const CACHE = 'gb-static-' + VERSION;
 const PRECACHE = [
   '/offline',
@@ -217,10 +217,11 @@ self.addEventListener('notificationclick', (event) => {
   // clients.openWindow ke skema kustom/intent dari SW,
   // jadi openWindow intent/skema dari sini jatuh ke halaman
   // perantara / tidak masuk aplikasi. Halaman /wa-forward
-  // (terautentikasi seperti halaman lain) yang mencoba
-  // intent lengkap yang terbukti itu sekali saat load, dan
-  // menampilkan tombol besar manual + Web Share API bila
-  // auto-intent diblokir tanpa gesture. Klik badan notif
+  // (terautentikasi seperti halaman lain) menampilkan kalimat
+  // + tombol besar manual (href intent lengkap yang terbukti)
+  // + Web Share API; sejak alpha.16 load halaman itu tidak
+  // menavigasi sendiri — user yang tap tombol besarnya.
+  // Klik badan notif
   // dan aksi lain tidak berubah; tombol Sites tetap intent
   // alpha.13 yang terbukti dari tap halaman.
   if (event.action === 'wa') {

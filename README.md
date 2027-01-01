@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.15-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.16-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -195,7 +195,7 @@ ringkas, maks 3 domain disebut) + **Lihat Sites**; pipeline gagal:
 **Summary** + board; notifikasi tes: **Kirim WA** + **Lihat Sites**
 sebagai contoh (teks WA-nya bilang itu contoh). Tombol **Kirim WA**
 notifikasi membuka halaman internal board
-**`/wa-forward?text=…`** (alpha.15), bukan skema kustom/intent
+**`/wa-forward?text=…`** (alpha.15, manual alpha.16), bukan skema kustom/intent
 langsung dari service worker: SW tidak punya document/user
 gesture halaman dan Chrome membatasi `clients.openWindow` ke
 skema kustom/intent dari SW — terbukti di HP user 2027-01-01,
@@ -204,12 +204,14 @@ dari halaman (termasuk intent lengkap varian B), yang gagal
 hanya tombol notifikasi yang membuka intent/skema dari SW.
 Halaman forward (terautentikasi seperti halaman lain; sesi
 habis diarahkan login lalu kembali ke halaman itu) menampilkan
-kalimat yang akan dikirim, segera mencoba intent lengkap yang
-terbukti itu sekali saat load di Android, dan menampilkan
-tombol besar **Kirim WA** (href intent persis varian B di
-Android, deeplink `whatsapp://send?text=…` di Firefox
-Android/iOS, `wa.me` di desktop) + tombol menu share Web Share
-API sebagai cadangan bila auto-intent diblokir tanpa gesture.
+kalimat yang akan dikirim dan **berhenti di situ** — sejak
+alpha.16 load halaman tidak membuka WhatsApp sendiri di
+platform mana pun (permintaan user: di mobile cukup sampai
+halaman forward, dia yang manual tap tombol besarnya). Tombol
+besar **Kirim WA** (href intent persis varian B di Android,
+deeplink `whatsapp://send?text=…` di Firefox Android/iOS,
+`wa.me` di desktop) + tombol menu share Web Share API sebagai
+cadangan, keduanya manual dari tap user.
 Tinggal pilih penerima/grup lalu tekan kirim di WhatsApp, jadi
 tetap forward manual, bukan kirim otomatis. Klik tombol lain
 membuka/fokus halamannya; klik badan notifikasi tetap membuka

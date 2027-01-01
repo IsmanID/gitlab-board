@@ -2,7 +2,7 @@
 // Sites (tombol "Kirim WA" tiap kartu), pemeriksa berkala
 // (lib/monitor.js, tombol aksi push notification), halaman
 // diagnostik /wa-test (alpha.14), dan halaman forward
-// /wa-forward (alpha.15) supaya nada + isinya konsisten.
+// /wa-forward (alpha.15, manual alpha.16) supaya nada + isinya konsisten.
 // UMD mungil tanpa dependency: di browser jadi window.GbWa, di
 // Node di-require monitor.
 //
@@ -69,8 +69,9 @@
   // clients.openWindow ke skema kustom/intent dari SW (bukti
   // user 2027-01-01: semua varian /wa-test A–F masuk aplikasi
   // dari halaman, tombol notifikasi tetap tidak). Halaman
-  // /wa-forward yang mencoba intent dari konteks halaman +
-  // menyediakan tombol besar manual. Teks tidak valid jatuh
+  // /wa-forward yang menampilkan kalimat + tombol besar
+  // manual (alpha.16: load halaman tidak menavigasi sendiri;
+  // user yang tap tombolnya). Teks tidak valid jatuh
   // ke /summary.
   function waForwardUrl(text) {
     var valid = validWaText(text);
@@ -333,10 +334,15 @@
   //   kustom/intent dari SW. Perbaikannya bukan format baru:
   //   tombol WA notifikasi membuka halaman internal
   //   /wa-forward?text=… (waForwardUrl di atas), halaman itu
-  //   mencoba intent B sekali saat load dan menyediakan
-  //   tombol besar manual (href intent persis varian B) +
-  //   Web Share API bila auto-intent diblokir tanpa gesture.
-  //   Tombol Sites tetap intent alpha.13 yang terbukti.
+  //   awalnya mencoba intent B sekali saat load dan
+  //   menyediakan tombol besar manual (href intent persis
+  //   varian B) + Web Share API. Tombol Sites tetap intent
+  //   alpha.13 yang terbukti.
+  // - alpha.16: user minta halaman forward berhenti di situ
+  //   saja di mobile — jangan auto masuk WhatsApp, dia yang
+  //   manual tap tombol besarnya. Auto-intent saat load
+  //   dicabut di semua platform; tombol besar + share tetap,
+  //   notifikasi + tombol Sites tidak berubah.
 
   // Deteksi platform dari navigator (atau env suntikan buat tes:
   // {userAgent, userAgentData:{mobile,platform}, maxTouchPoints}).

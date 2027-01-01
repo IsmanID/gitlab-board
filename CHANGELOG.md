@@ -4,6 +4,36 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.16 — 2027-01-01
+
+Halaman forward WhatsApp jadi manual penuh, atas permintaan
+user persis: "kalo di mobile jangan auto masuk ke whatsapp.
+cukup sampe halaman forward aja. nanti gua yg manual klik
+tombol besarnya".
+
+- **`/wa-forward` tidak lagi auto-intent saat load:** percobaan
+  intent sekali + penanda `tried=1` alpha.15 dicabut. Load
+  halaman berhenti di halaman forward di semua platform
+  (mobile/desktop/iOS) — tidak ada navigasi ke
+  intent/`whatsapp://`/`wa.me` dan tidak ada timer pembuka.
+  Halaman menampilkan kalimat alert, tombol besar **Kirim WA**
+  (href intent terbukti varian B di Android, deeplink
+  `whatsapp://` Firefox Android/iOS dengan timer fallback
+  setelah tap, `wa.me` desktop), dan tombol menu share Web
+  Share API sebagai cadangan. WhatsApp hanya kebuka kalau
+  user sendiri yang tap tombol besarnya; teks halaman
+  disesuaikan supaya jujur soal itu.
+- Tombol Kirim WA Sites dan tombol notifikasi tidak berubah:
+  notifikasi tetap membuka `/wa-forward?text=…`, Sites tetap
+  intent alpha.13 dari tap halaman.
+- Tes: harness load menjalankan script inline halaman apa
+  adanya (Android/iOS/desktop) — nol navigasi, nol timer,
+  href tombol besar persis jalur terbukti, share terpasang;
+  assert statis penanda/navigasi auto lama hilang, versi
+  konsisten. Verifikasi di HP user: tap tombol Kirim WA
+  notifikasi harus berhenti di halaman forward, lalu tap
+  tombol besarnya yang masuk aplikasi.
+
 ## v0.9.0-alpha.15 — 2027-01-01
 
 Perbaikan tombol Kirim WA di notifikasi push: hasil tes user

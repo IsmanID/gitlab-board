@@ -100,7 +100,7 @@
   <div class="bar">
     <span class="logo" aria-hidden="true">G</span>
     <div class="brand"><h1>Kirim WA</h1>
-      <span class="ver">GitLab Board v0.9.0-alpha.15</span></div>
+      <span class="ver">GitLab Board v0.9.0-alpha.16</span></div>
     <a class="back" href="/summary">← Ringkasan</a>
   </div>
 </header>
@@ -109,8 +109,10 @@
   <section class="card" aria-label="Forward ke WhatsApp">
     <h2>Forward ke WhatsApp</h2>
     <p class="lead">Kalimat alert dari notifikasi, siap diteruskan.
-      Kamu tetap memilih penerima/grup dan menekan kirim sendiri
-      di WhatsApp — ini forward manual, bukan kirim otomatis.</p>
+      Halaman ini berhenti di sini dan tidak membuka WhatsApp
+      sendiri — tap tombol Kirim WA besar di bawah kalau mau
+      lanjut. Kamu tetap memilih penerima/grup dan menekan kirim
+      sendiri di WhatsApp.</p>
     <p class="message"><span class="message-label">Kalimat yang akan dikirim</span><span id="waText">Memeriksa…</span></p>
     <p class="status" id="status" aria-live="polite"></p>
     <div class="actions" id="actions">
@@ -121,23 +123,27 @@
   </section>
 
   <p class="foot">Tombol notifikasi membuka halaman ini dulu karena
-    service worker tidak bisa membuka aplikasi WhatsApp langsung;
-    dari halaman ini intent yang sama seperti tombol Sites
-    yang jalan.</p>
+    service worker tidak bisa membuka aplikasi WhatsApp langsung.
+    Dari halaman ini, tap tombol besarnya — intent yang sama
+    seperti tombol Sites yang jalan.</p>
 </main>
 
 <script src="/wa.js"></script>
 <script>
 'use strict';
-// Halaman forward tombol Kirim WA notifikasi (alpha.15).
-// Alur: notifikasi -> halaman ini -> aplikasi WhatsApp.
-// Service worker tidak punya document/user gesture halaman dan
-// Chrome membatasi clients.openWindow ke skema kustom/intent
-// dari SW, jadi SW membuka halaman internal ini; di sini
+// Halaman forward tombol Kirim WA notifikasi (alpha.15,
+// manual penuh sejak alpha.16 atas permintaan user: "kalo di
+// mobile jangan auto masuk ke whatsapp. cukup sampe halaman
+// forward aja. nanti gua yg manual klik tombol besarnya").
+// Alur: notifikasi -> halaman ini -> user tap tombol besar
+// -> aplikasi WhatsApp. Service worker tidak punya
+// document/user gesture halaman dan Chrome membatasi
+// clients.openWindow ke skema kustom/intent dari SW, jadi SW
+// membuka halaman internal ini. Load halaman TIDAK menavigasi
+// ke mana pun di platform mana pun (mobile/desktop/iOS):
 // intent lengkap yang terbukti jalan di /wa-test varian B
-// dicoba sekali saat load (Android Chrome/PWA), dan tombol
-// besar manual + Web Share API jadi cadangan bila auto-intent
-// diblokir karena tidak ada gesture user di halaman ini.
+// hanya jadi href tombol besar, dinavigasikan browser dari
+// tap user; Web Share API jadi cadangan manual juga.
 var $ = function (id) { return document.getElementById(id); };
 var params = new URLSearchParams(location.search);
 // Validasi sama seperti SW: satu baris, maks 300, tanpa skema
@@ -203,34 +209,13 @@ if (!text) {
     }
   });
 
-  // Auto-coba intent SEKALI saat load, hanya jalur intent
-  // Android Chrome/PWA. Penanda tried=1 ditulis ke URL lewat
-  // replaceState sebelum navigasi, supaya Back dari WhatsApp
-  // / reload / bfcache tidak memantul balik ke aplikasi;
-  // klik notifikasi berikutnya membuka URL segar tanpa
-  // penanda dan mencoba lagi. Bila auto-intent diblokir
-  // browser (tanpa gesture), halaman ini tetap tampil dan
-  // tombol besar di atas yang dipakai.
-  if (GbWa.waUsesIntent() && params.get('tried') !== '1') {
+  // Status manual saja — tidak ada navigasi saat load.
+  // WhatsApp hanya kebuka kalau user sendiri yang tap tombol
+  // besar (atau menu share) di atas.
+  if (GbWa.platformOf() === 'desktop') {
     $('status').textContent =
-      'Mencoba membuka WhatsApp… kalau belum masuk aplikasi, ' +
-      'tap tombol Kirim WA besar di bawah.';
-    try {
-      history.replaceState(null, '',
-        location.pathname + '?text=' + encodeURIComponent(text) +
-        '&tried=1');
-    } catch (_) { /* penanda gagal: tetap coba sekali di load ini */ }
-    setTimeout(function () {
-      if (document.visibilityState === 'visible') {
-        location.href = GbWa.waIntentUrl(text);
-      }
-    }, 350);
-  } else if (GbWa.waUsesIntent()) {
-    $('status').textContent =
-      'Belum masuk aplikasi? Tap tombol Kirim WA besar di bawah.';
-  } else if (GbWa.platformOf() === 'desktop') {
-    $('status').textContent =
-      'Tap tombol Kirim WA untuk membuka WhatsApp Web/desktop.';
+      'Tap tombol Kirim WA besar di bawah untuk membuka ' +
+      'WhatsApp Web/desktop.';
   } else {
     $('status').textContent =
       'Tap tombol Kirim WA besar di bawah untuk masuk aplikasi.';
