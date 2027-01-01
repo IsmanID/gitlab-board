@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.16-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.17-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -225,6 +225,39 @@ tanpa URL berskema) lalu membuka URL forward internalnya
 sendiri (teks tidak valid jatuh ke `/summary`), dan membuang
 tombol yang rusak/eksternal. URL tombol lain hanya path
 internal board.
+
+**Template pesan WhatsApp** (alpha.17): kalimat yang diforward
+tombol **Kirim WA** bisa diedit dari halaman **Sites** — buka
+collapsible **Template pesan WhatsApp** persis di bawah
+**Tambah / Import situs** (di atas toolbar Filter). Ada editor
+per jenis kejadian: situs down, normal, pulih, SSL kritis, belum
+dicek, nonaktif, plus agregat down/pulih/SSL (≥4 kejadian
+sejenis). Tiap kolom ada pratinjau data contoh yang berubah
+langsung saat mengetik, badge Bawaan/Custom tersimpan/Diubah,
+hitung karakter, dan tombol **Reset jenis ini**; di bawah ada
+**Simpan template** dan **Reset semua ke bawaan** (dengan dialog
+konfirmasi). Placeholder yang bisa dipakai — tap chip-nya buat
+menyisipkan ke kolom aktif: `{domain}` domain situs, `{http}`
+mis. `HTTP 500` (down tanpa HTTP: `timeout`/`tidak terjangkau`),
+`{waktu}` jam cek mis. `14.05 WIB`, `{ssl_hari}` sisa hari SSL,
+`{jumlah}` banyak situs agregat, `{daftar}` maks 3 domain +
+`, +n lainnya`. Placeholder lain dibiarkan apa adanya di pesan
+dan ditandai kuning di pratinjau. Aturan simpan: satu baris,
+maks 300 karakter, tanpa URL berskema dan tanpa token/secret —
+yang tidak valid ditolak editor dan server dengan pesan per
+jenis, tidak ada simpan separuh. Kolom kosong, sama persis
+bawaan, atau di-reset = tidak disimpan, dan kalimat bawaan
+alpha.16 yang dipakai persis (termasuk varian timeout dan SSL
+sudah kedaluwarsa). Template custom tersimpan di Blob private
+`gitlab-board/wa-templates.json` (fallback KV
+`gb:wa_templates`, file `data/wa-templates.json` di Docker)
+lewat endpoint `/api/sites` yang sudah ada — tanpa function
+Vercel baru. Hasilnya dipakai tombol Kirim WA tiap kartu Sites,
+`wa_text` tombol Kirim WA notifikasi push berikutnya, dan
+halaman forward `/wa-forward` yang menampilkannya. Pemeriksa
+berkala membaca template dengan cache 60 detik; bila
+penyimpanan gagal dibaca, notifikasi tetap jalan memakai cache
+terakhir atau kalimat bawaan.
 
 **Pemeriksa berkala:** `GET|POST /api/cron/check` mem-probe situs
 aktif (homepage saja, budget ketat, SSRF guard yang sama; hasil

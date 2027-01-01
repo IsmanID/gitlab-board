@@ -3,6 +3,9 @@
 // (lib/monitor.js, tombol aksi push notification), halaman
 // diagnostik /wa-test (alpha.14), dan halaman forward
 // /wa-forward (alpha.15, manual alpha.16) supaya nada + isinya konsisten.
+// Alpha.17: template kalimat bisa diedit user dari halaman Sites
+// (disimpan server di Blob private gitlab-board/wa-templates.json
+// lewat /api/sites); kosong/reset = kalimat bawaan alpha.16 persis.
 // UMD mungil tanpa dependency: di browser jadi window.GbWa, di
 // Node di-require monitor.
 //
@@ -104,6 +107,162 @@
     return hh + '.' + mm + ' WIB';
   }
 
+
+  // ---------- template pesan (alpha.17) ----------
+  // Jenis template: 6 kalimat per situs + 3 ringkasan agregat.
+  // Nilai tersimpan hanya yang custom; kosong / sama persis dengan
+  // template bawaan = tidak disimpan, dan pembentuk bawaan di bawah
+  // yang jalan (termasuk varian timeout / SSL kedaluwarsa alpha.16).
+  var WA_TEMPLATE_KEYS = ['down', 'up', 'recovered', 'ssl',
+    'unchecked', 'disabled', 'agg_down', 'agg_recovered', 'agg_ssl'];
+  var WA_PLACEHOLDERS = ['domain', 'http', 'waktu', 'ssl_hari',
+    'jumlah', 'daftar'];
+  // Bentuk template dari kalimat bawaan alpha.16. {http} = "HTTP 500"
+  // (down tanpa HTTP: "timeout" / "tidak terjangkau"; normal/pulih
+  // tanpa HTTP: kosong dan tanda kurung kosongnya dibersihkan),
+  // {waktu} = "14.05 WIB", {ssl_hari} = sisa hari SSL (angka saja),
+  // {jumlah} = banyak situs (agregat; per situs 1), {daftar} = maks
+  // 3 domain + ", +n lainnya" (per situs: domain itu sendiri).
+  var WA_DEFAULT_TEMPLATES = {
+    down: '⚠️ {domain} down ({http}), dicek {waktu}. Tolong dicek ya.',
+    up: '✅ {domain} normal ({http}), dicek {waktu}.',
+    recovered: '✅ {domain} pulih ({http}), dicek {waktu}.',
+    ssl: '⚠️ SSL {domain} tinggal {ssl_hari} hari, ' +
+      'tolong diperpanjang ya.',
+    unchecked: 'Info: {domain} belum ada hasil cek terakhir.',
+    disabled: 'Info: {domain} nonaktif di monitoring, tidak dicek.',
+    agg_down: '⚠️ {jumlah} situs down: {daftar}. Tolong dicek ya.',
+    agg_recovered: '✅ {jumlah} situs pulih: {daftar}.',
+    agg_ssl: '⚠️ SSL <7 hari di {jumlah} situs: {daftar}, ' +
+      'tolong diperpanjang ya.',
+  };
+
+  // Placeholder {nama} di template; yang tidak dikenal dibiarkan apa
+  // adanya saat render dan dilaporkan di sini supaya editor bisa
+  // menandainya di pratinjau (bukan diam-diam hilang).
+  function unknownPlaceholders(template) {
+    var out = [];
+    var re = /\{([^{}]*)\}/g;
+    var m;
+    while ((m = re.exec(String(template || ''))) !== null) {
+      if (WA_PLACEHOLDERS.indexOf(m[1]) === -1 &&
+          out.indexOf(m[1]) === -1) out.push(m[1]);
+    }
+    return out;
+  }
+
+  // Validasi satu template dari editor/API: satu baris, maks 300
+  // karakter, tanpa skema URL dan tanpa token/secret. Kosong sah
+  // (= pakai bawaan). Balikin {ok, value, error, unknown}; value
+  // sudah di-trim. Aturan yang sama dipakai editor (pratinjau +
+  // pesan error) dan server (simpan), jadi tidak ada celah beda.
+  function validateWaTemplate(raw) {
+    if (raw == null) raw = '';
+    if (typeof raw !== 'string') {
+      return { ok: false, value: '', unknown: [],
+        error: 'Template harus teks.' };
+    }
+    var value = raw.trim();
+    var unknown = unknownPlaceholders(value);
+    if (!value) return { ok: true, value: '', error: null, unknown: [] };
+    if (/[\x00-\x1f\x7f]/.test(value)) {
+      return { ok: false, value: value, unknown: unknown,
+        error: 'Template harus satu baris (tanpa Enter).' };
+    }
+    if (value.length > MAX_WA_TEXT) {
+      return { ok: false, value: value, unknown: unknown,
+        error: 'Template maks ' + MAX_WA_TEXT + ' karakter ' +
+          '(sekarang ' + value.length + ').' };
+    }
+    if (/\b[a-z][a-z0-9+.-]*:\/\//i.test(value) ||
+        /(^|\s)(javascript|data|vbscript|whatsapp|intent):/i.test(value)) {
+      return { ok: false, value: value, unknown: unknown,
+        error: 'Template tidak boleh memuat URL berskema.' };
+    }
+    // Token/secret tidak pernah boleh ikut kalimat forward: pola
+    // kunci=nilai rahasia + rentetan token panjang tanpa spasi.
+    if (/\b(token|secret|password|passwd|api[_-]?key|authorization)\b\s*[:=]/i
+          .test(value) ||
+        /\b[A-Za-z0-9_-]{32,}\b/.test(value)) {
+      return { ok: false, value: value, unknown: unknown,
+        error: 'Template tidak boleh memuat token/secret.' };
+    }
+    return { ok: true, value: value, error: null, unknown: unknown };
+  }
+
+  // Rapikan peta template dari penyimpanan/API: hanya kunci dikenal,
+  // hanya yang valid, dan yang kosong / sama persis bawaan dibuang
+  // (artinya pakai bawaan). Entri rusak dibuang, bukan menggagalkan
+  // semuanya — kalimat bawaan selalu jadi fallback yang aman.
+  function sanitizeWaTemplates(input) {
+    var out = {};
+    if (!input || typeof input !== 'object') return out;
+    WA_TEMPLATE_KEYS.forEach(function (key) {
+      var v = validateWaTemplate(input[key]);
+      if (v.ok && v.value && v.value !== WA_DEFAULT_TEMPLATES[key]) {
+        out[key] = v.value;
+      }
+    });
+    return out;
+  }
+
+  // Render template custom dengan nilai placeholder. Placeholder tak
+  // dikenal dibiarkan persis seperti tertulis. Hasil dibersihkan
+  // seperlunya (kurung kosong bekas {http} kosong, spasi ganda,
+  // spasi sebelum tanda baca) dan dipotong 300 supaya selalu lolos
+  // validWaText di service worker / halaman forward.
+  function renderWaTemplate(template, values) {
+    var text = String(template || '').replace(/\{([^{}]*)\}/g,
+      function (whole, name) {
+        return WA_PLACEHOLDERS.indexOf(name) !== -1
+          ? clean(values && values[name], 200) : whole;
+      });
+    text = text.replace(/\s+\(\)/g, '')
+      .replace(/\s+([,.!?;:])/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return text.slice(0, MAX_WA_TEXT).trim();
+  }
+
+  // Data contoh buat pratinjau editor: satu konteks per jenis,
+  // supaya pratinjau tiap baris menunjukkan kalimat utuh yang akan
+  // terkirim (domain contoh, bukan data situs asli).
+  function waTemplateSample(key, template) {
+    var samples = {
+      down: { domain: 'contoh.id', http: 'HTTP 500',
+        waktu: '14.05 WIB', ssl_hari: '90', jumlah: '1',
+        daftar: 'contoh.id' },
+      up: { domain: 'contoh.id', http: 'HTTP 200',
+        waktu: '14.05 WIB', ssl_hari: '90', jumlah: '1',
+        daftar: 'contoh.id' },
+      recovered: { domain: 'contoh.id', http: 'HTTP 200',
+        waktu: '14.05 WIB', ssl_hari: '90', jumlah: '1',
+        daftar: 'contoh.id' },
+      ssl: { domain: 'contoh.id', http: 'HTTP 200',
+        waktu: '14.05 WIB', ssl_hari: '3', jumlah: '1',
+        daftar: 'contoh.id' },
+      unchecked: { domain: 'contoh.id', http: '',
+        waktu: '14.05 WIB', ssl_hari: '', jumlah: '1',
+        daftar: 'contoh.id' },
+      disabled: { domain: 'contoh.id', http: '',
+        waktu: '14.05 WIB', ssl_hari: '', jumlah: '1',
+        daftar: 'contoh.id' },
+      agg_down: { domain: 'a.id', http: 'HTTP 500',
+        waktu: '14.05 WIB', ssl_hari: '', jumlah: '5',
+        daftar: 'a.id, b.id, c.id, +2 lainnya' },
+      agg_recovered: { domain: 'a.id', http: 'HTTP 200',
+        waktu: '14.05 WIB', ssl_hari: '', jumlah: '5',
+        daftar: 'a.id, b.id, c.id, +2 lainnya' },
+      agg_ssl: { domain: 'a.id', http: 'HTTP 200',
+        waktu: '14.05 WIB', ssl_hari: '3', jumlah: '5',
+        daftar: 'a.id, b.id, c.id, +2 lainnya' },
+    };
+    var values = samples[key] || samples.down;
+    var tpl = typeof template === 'string' && template.trim()
+      ? template : WA_DEFAULT_TEMPLATES[key];
+    return renderWaTemplate(tpl, values);
+  }
+
   function sslText(host, days) {
     if (typeof days !== 'number' || !isFinite(days)) {
       return '⚠️ SSL ' + host + ' segera kedaluwarsa, ' +
@@ -124,6 +283,9 @@
   // terakhir kartu Sites dengan urutan: nonaktif > belum dicek >
   // down > SSL kritis (<7 hari, mendahului "normal") > normal.
   // opts.at: waktu cek (Date/ms/ISO); default last.checked_at.
+  // opts.templates: peta template custom alpha.17 (sudah disanitasi
+  // server/editor); jenis tanpa template custom memakai kalimat
+  // bawaan alpha.16 persis, termasuk varian timeout/SSL-nya.
   function waText(site, opts) {
     opts = opts || {};
     var host = hostOf(site || {});
@@ -141,6 +303,28 @@
       else if (typeof last.ssl_days_left === 'number' &&
         last.ssl_days_left < 7) kind = 'ssl';
       else kind = 'up';
+    }
+
+    var custom = opts.templates && typeof opts.templates === 'object'
+      ? opts.templates[kind] : null;
+    if (typeof custom === 'string' && custom.trim() &&
+        custom.trim() !== WA_DEFAULT_TEMPLATES[kind]) {
+      var httpValue = last && last.http_status
+        ? 'HTTP ' + clean(last.http_status, 10)
+        : kind === 'down'
+          ? (/timeout|timed out|abort/i
+              .test(String((last && last.error) || ''))
+              ? 'timeout' : 'tidak terjangkau')
+          : '';
+      return renderWaTemplate(custom, {
+        domain: host,
+        http: httpValue,
+        waktu: at,
+        ssl_hari: last && typeof last.ssl_days_left === 'number'
+          ? String(last.ssl_days_left) : '',
+        jumlah: '1',
+        daftar: host,
+      });
     }
 
     switch (kind) {
@@ -167,11 +351,33 @@
 
   // Ringkasan agregat (≥4 kejadian sejenis dalam satu run push):
   // sebut maks 3 domain, sisanya "+n lainnya" — tetap satu kalimat.
-  function waAggregateText(kind, sites) {
+  // templates (alpha.17): peta custom; kunci agg_down /
+  // agg_recovered / agg_ssl. Tanpa custom = bawaan alpha.16 persis.
+  function waAggregateText(kind, sites, templates) {
     var list = Array.isArray(sites) ? sites : [];
     var hosts = list.slice(0, 3).map(hostOf).join(', ');
     var sisa = list.length > 3 ? ', +' + (list.length - 3) + ' lainnya' : '';
     var n = list.length;
+    var aggKey = kind === 'ssl' ? 'agg_ssl'
+      : kind === 'recovered' ? 'agg_recovered' : 'agg_down';
+    var custom = templates && typeof templates === 'object'
+      ? templates[aggKey] : null;
+    if (typeof custom === 'string' && custom.trim() &&
+        custom.trim() !== WA_DEFAULT_TEMPLATES[aggKey]) {
+      var first = list[0] || {};
+      var firstLast = first.last || null;
+      return renderWaTemplate(custom, {
+        domain: list.length ? hostOf(first) : '',
+        http: firstLast && firstLast.http_status
+          ? 'HTTP ' + clean(firstLast.http_status, 10) : '',
+        waktu: wibClock(firstLast && firstLast.checked_at),
+        ssl_hari: firstLast &&
+            typeof firstLast.ssl_days_left === 'number'
+          ? String(firstLast.ssl_days_left) : '',
+        jumlah: String(n),
+        daftar: hosts + sisa,
+      });
+    }
     if (kind === 'ssl') {
       return '⚠️ SSL <7 hari di ' + n + ' situs: ' + hosts + sisa +
         ', tolong diperpanjang ya.';
@@ -590,6 +796,14 @@
     waForwardUrl: waForwardUrl,
     hostOf: hostOf,
     wibClock: wibClock,
+    WA_TEMPLATE_KEYS: WA_TEMPLATE_KEYS,
+    WA_PLACEHOLDERS: WA_PLACEHOLDERS,
+    WA_DEFAULT_TEMPLATES: WA_DEFAULT_TEMPLATES,
+    unknownPlaceholders: unknownPlaceholders,
+    validateWaTemplate: validateWaTemplate,
+    sanitizeWaTemplates: sanitizeWaTemplates,
+    renderWaTemplate: renderWaTemplate,
+    waTemplateSample: waTemplateSample,
     waText: waText,
     waAggregateText: waAggregateText,
     waUrl: waUrl,

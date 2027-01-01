@@ -412,6 +412,47 @@
   .wp-msg.show{display:block;animation:drop-in .3s var(--ease-out)}
   .wp-msg.ok{background:var(--ok-soft);color:var(--ok)}
   .wp-msg.err{background:var(--fail-soft);color:var(--fail)}
+
+  /* template pesan WhatsApp (alpha.17): editor per jenis + pratinjau */
+  .wa-tpl-card{background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--r);box-shadow:var(--shadow-sm);padding:16px;
+    margin:14px 0 2px;display:grid;gap:12px;min-width:0}
+  .wa-tpl-card .hint{color:var(--faint);font-size:12.5px;margin:0;line-height:1.6}
+  .wa-tpl-card .hint code{background:var(--bg);border:1px solid var(--border);
+    border-radius:5px;padding:0 4px;font-size:12px;overflow-wrap:anywhere}
+  .wa-tpl-chips{display:flex;gap:6px;flex-wrap:wrap}
+  .wa-tpl-chip{border:1px solid var(--border);background:var(--bg);
+    border-radius:99px;padding:5px 11px;min-height:34px;font-size:12.5px;
+    font-weight:600;color:var(--muted)}
+  .wa-tpl-chip:hover{color:var(--ink);border-color:var(--border-strong)}
+  .wa-tpl-grid{display:grid;gap:12px;min-width:0;
+    grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+  .wa-tpl-field{display:grid;gap:6px;align-content:start;min-width:0}
+  .wa-tpl-field label{font-size:13px;font-weight:700;color:var(--ink);
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .wa-tpl-badge{font-size:11px;font-weight:700;border-radius:99px;
+    padding:2px 8px;background:var(--skip-soft);color:var(--skip)}
+  .wa-tpl-badge.custom{background:#e7f8ee;color:#0b6e3f}
+  .wa-tpl-badge.dirty{background:var(--pend-soft);color:var(--pend)}
+  .wa-tpl-field textarea{font:inherit;font-size:14px;color:var(--ink);
+    background:var(--bg);border:1px solid var(--border);border-radius:9px;
+    padding:9px 12px;width:100%;min-height:64px;resize:vertical;line-height:1.55}
+  .wa-tpl-field textarea:focus{outline:2px solid var(--accent);
+    outline-offset:1px;border-color:var(--accent);background:var(--surface)}
+  .wa-tpl-field textarea.invalid{border-color:var(--fail)}
+  .wa-tpl-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+    font-size:12px;color:var(--faint)}
+  .wa-tpl-meta .sp{flex:1}
+  .wa-tpl-preview{font-size:13px;color:var(--muted);background:var(--bg);
+    border:1px solid var(--border);border-radius:9px;padding:8px 11px;
+    overflow-wrap:anywhere;line-height:1.55}
+  .wa-tpl-preview b{color:var(--ink);font-weight:600}
+  .wa-tpl-preview mark{background:var(--pend-soft);color:var(--pend);
+    border-radius:4px;padding:0 3px;font-weight:700}
+  .wa-tpl-warn{font-size:12.5px;color:var(--pend);overflow-wrap:anywhere}
+  .wa-tpl-err{font-size:12.5px;color:var(--fail);overflow-wrap:anywhere}
+  .wa-tpl-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .wa-tpl-actions .sp{flex:1}
   .wp-toolbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
     box-shadow:var(--shadow-sm);padding:12px 16px;display:flex;align-items:center;
     gap:8px;flex-wrap:wrap}
@@ -745,6 +786,42 @@
         <button class="btn primary" type="submit">Import &amp; probe semua</button>
       </form>
     </div>
+        </div>
+      </div>
+    </div>
+    <div class="wp-collapse">
+      <button class="btn wp-collapse-btn" id="waTplToggle" type="button"
+        aria-expanded="false" aria-controls="waTplBody">
+        <span aria-hidden="true">💬</span> Template pesan WhatsApp
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="wp-collapse-body" id="waTplBody">
+        <div class="wp-collapse-inner">
+          <div class="wa-tpl-card">
+            <p class="hint">Kalimat yang diforward tombol <b>Kirim WA</b>
+              di kartu situs, tombol Kirim WA notifikasi push, dan halaman
+              forward. Edit per jenis kejadian, lihat pratinjaunya, lalu
+              <b>Simpan template</b>. Kolom kosong atau di-reset = kalimat
+              bawaan. Satu baris, maks 300 karakter, tanpa URL berskema
+              dan tanpa token. Placeholder yang bisa dipakai (tap untuk
+              menyisipkan ke kolom yang sedang aktif):
+              <code>{domain}</code> domain situs ·
+              <code>{http}</code> mis. HTTP 500 / timeout ·
+              <code>{waktu}</code> jam cek, mis. 14.05 WIB ·
+              <code>{ssl_hari}</code> sisa hari SSL ·
+              <code>{jumlah}</code> banyak situs (agregat) ·
+              <code>{daftar}</code> daftar domain (agregat).
+              Placeholder lain dibiarkan apa adanya dan ditandai di
+              pratinjau.</p>
+            <div class="wa-tpl-chips" id="waTplChips"></div>
+            <div class="wa-tpl-grid" id="waTplGrid"></div>
+            <div class="wa-tpl-actions">
+              <button class="btn primary" id="waTplSave" type="button">Simpan template</button>
+              <button class="btn" id="waTplResetAll" type="button">Reset semua ke bawaan</button>
+              <span class="sp"></span>
+              <span class="hint" id="waTplState"></span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1977,6 +2054,220 @@ function focusBulk(){
   $('wpBulkText').scrollIntoView({behavior: REDUCED ? 'auto' : 'smooth', block: 'center'});
   $('wpBulkText').focus({preventScroll: true});
 }
+
+/* ---------- template pesan WhatsApp (alpha.17) ----------
+   Editor collapsible di bawah Tambah/Import situs. Nilai kolom =
+   template custom tersimpan, atau bentuk template kalimat bawaan
+   bila belum custom; kosong / sama persis bawaan disimpan server
+   sebagai "pakai bawaan" (kalimat alpha.16 persis). Pratinjau data
+   contoh dari GbWa.waTemplateSample; placeholder tak dikenal
+   dibiarkan + ditandai <mark>. Simpan/reset lewat POST /api/sites
+   action wa_templates_save / wa_templates_reset (tanpa endpoint
+   baru); hasil simpan langsung dipakai tombol Kirim WA kartu,
+   wa_text push berikutnya, dan halaman forward-nya. */
+const WA_TPL_FIELDS = [
+  ['down', 'Situs down'],
+  ['up', 'Situs normal'],
+  ['recovered', 'Situs pulih'],
+  ['ssl', 'SSL kritis'],
+  ['unchecked', 'Belum dicek'],
+  ['disabled', 'Nonaktif'],
+  ['agg_down', 'Agregat down (≥4 situs)'],
+  ['agg_recovered', 'Agregat pulih (≥4 situs)'],
+  ['agg_ssl', 'Agregat SSL kritis (≥4 situs)'],
+];
+let waTplDirty = false;
+let waTplActiveKey = 'down';
+function waTplDefaults(){
+  return (window.GbWa && GbWa.WA_DEFAULT_TEMPLATES) ||
+    (wpData && wpData.wa_template_defaults) || {};
+}
+function waTplSaved(){
+  return (wpData && wpData.wa_templates) || {};
+}
+function setWaTplOpen(open){
+  $('waTplToggle').setAttribute('aria-expanded', String(open));
+  $('waTplBody').classList.toggle('open', open);
+  $('waTplBody').inert = !open;
+}
+$('waTplToggle').addEventListener('click', () =>
+  setWaTplOpen($('waTplToggle').getAttribute('aria-expanded') !== 'true'));
+setWaTplOpen(false); // default tertutup, sama seperti Tambah/Import
+
+function waTplFieldValue(key){
+  const el = $('waTpl-' + key);
+  return el ? el.value : '';
+}
+function waTplPreviewHtml(key, value){
+  if (!window.GbWa || !GbWa.waTemplateSample) return '';
+  const sample = GbWa.waTemplateSample(key, value);
+  // Escape dulu, baru tandai placeholder tak dikenal yang memang
+  // dibiarkan apa adanya di kalimat hasil.
+  return esc(sample).replace(/\{[^{}]*\}/g, whole => {
+    const name = whole.slice(1, -1);
+    return GbWa.WA_PLACEHOLDERS.includes(name)
+      ? whole : '<mark>' + whole + '</mark>';
+  });
+}
+function refreshWaTplField(key){
+  const el = $('waTpl-' + key);
+  if (!el || !window.GbWa || !GbWa.validateWaTemplate) return true;
+  const value = el.value;
+  const check = GbWa.validateWaTemplate(value);
+  const isDefault = !value.trim() ||
+    value.trim() === waTplDefaults()[key];
+  const savedValue = waTplSaved()[key] || waTplDefaults()[key] || '';
+  const changed = value !== savedValue &&
+    !(isDefault && !waTplSaved()[key]);
+  const badge = $('waTplBadge-' + key);
+  badge.textContent = changed ? 'Diubah — belum disimpan'
+    : isDefault ? 'Bawaan' : 'Custom tersimpan';
+  badge.className = 'wa-tpl-badge' +
+    (changed ? ' dirty' : isDefault ? '' : ' custom');
+  $('waTplCount-' + key).textContent =
+    value.trim().length + '/300 karakter' +
+    (!value.trim() ? ' · kosong = pakai bawaan' : '');
+  $('waTplPreview-' + key).innerHTML =
+    '<b>Pratinjau:</b> ' + waTplPreviewHtml(key, value);
+  const unknown = GbWa.unknownPlaceholders(value);
+  $('waTplWarn-' + key).textContent = unknown.length
+    ? 'Placeholder tidak dikenal: ' +
+      unknown.map(u => '{' + u + '}').join(', ') +
+      ' — dibiarkan apa adanya di pesan.'
+    : '';
+  $('waTplErr-' + key).textContent = check.ok ? '' : check.error;
+  el.classList.toggle('invalid', !check.ok);
+  el.setAttribute('aria-invalid', String(!check.ok));
+  return check.ok;
+}
+function refreshWaTplState(){
+  let valid = true;
+  WA_TPL_FIELDS.forEach(([key]) => {
+    if (!refreshWaTplField(key)) valid = false;
+  });
+  $('waTplSave').disabled = !valid || wpBusy;
+  $('waTplResetAll').disabled = wpBusy;
+  const customCount = Object.keys(waTplSaved()).length;
+  $('waTplState').textContent = waTplDirty
+    ? 'Ada perubahan belum disimpan.'
+    : customCount
+      ? customCount + ' jenis memakai template custom tersimpan.'
+      : 'Semua jenis memakai kalimat bawaan.';
+}
+function buildWaTplEditor(){
+  const grid = $('waTplGrid');
+  if (!window.GbWa || !GbWa.WA_DEFAULT_TEMPLATES) {
+    // wa.js lama dari cache service worker: jangan tampilkan editor
+    // setengah jalan — tombol Kirim WA tetap kalimat bawaan.
+    grid.innerHTML = '<p class="hint">Editor template belum tersedia ' +
+      'di versi halaman ini. Muat ulang halaman untuk memperbarui.</p>';
+    $('waTplSave').disabled = true;
+    $('waTplResetAll').disabled = true;
+    return;
+  }
+  $('waTplChips').innerHTML = GbWa.WA_PLACEHOLDERS.map(name =>
+    '<button class="wa-tpl-chip" type="button" data-wa-tpl-chip="' +
+    esc(name) + '">{' + esc(name) + '}</button>').join('');
+  grid.innerHTML = WA_TPL_FIELDS.map(([key, label]) =>
+    '<div class="wa-tpl-field">' +
+      '<label for="waTpl-' + key + '">' + esc(label) +
+        ' <span class="wa-tpl-badge" id="waTplBadge-' + key + '"></span>' +
+      '</label>' +
+      '<textarea id="waTpl-' + key + '" rows="2" spellcheck="false" ' +
+        'data-wa-tpl-key="' + key + '"></textarea>' +
+      '<div class="wa-tpl-preview" id="waTplPreview-' + key + '"></div>' +
+      '<div class="wa-tpl-warn" id="waTplWarn-' + key + '"></div>' +
+      '<div class="wa-tpl-err" id="waTplErr-' + key + '" role="alert"></div>' +
+      '<div class="wa-tpl-meta"><span id="waTplCount-' + key + '"></span>' +
+        '<span class="sp"></span>' +
+        '<button class="mini" type="button" data-wa-tpl-reset="' + key +
+          '">Reset jenis ini</button></div>' +
+    '</div>').join('');
+  WA_TPL_FIELDS.forEach(([key]) => {
+    const el = $('waTpl-' + key);
+    el.addEventListener('input', () => {
+      waTplDirty = true;
+      refreshWaTplState();
+    });
+    el.addEventListener('focus', () => { waTplActiveKey = key; });
+  });
+  grid.querySelectorAll('[data-wa-tpl-reset]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.waTplReset;
+      $('waTpl-' + key).value = waTplDefaults()[key] || '';
+      waTplDirty = true;
+      refreshWaTplState();
+      $('waTpl-' + key).focus();
+    }));
+  $('waTplChips').querySelectorAll('[data-wa-tpl-chip]').forEach(chip =>
+    chip.addEventListener('click', () => {
+      const el = $('waTpl-' + waTplActiveKey);
+      if (!el) return;
+      const insert = '{' + chip.dataset.waTplChip + '}';
+      const start = el.selectionStart == null
+        ? el.value.length : el.selectionStart;
+      const end = el.selectionEnd == null ? start : el.selectionEnd;
+      el.value = el.value.slice(0, start) + insert + el.value.slice(end);
+      waTplDirty = true;
+      refreshWaTplState();
+      el.focus();
+      const pos = start + insert.length;
+      try { el.setSelectionRange(pos, pos); } catch (_) {}
+    }));
+  syncWaTplEditor(true);
+}
+// Isi kolom dari data tersimpan. Editan yang belum disimpan tidak
+// ditimpa refresh berkala; force dipakai setelah simpan/reset.
+function syncWaTplEditor(force){
+  if (!window.GbWa || !GbWa.WA_DEFAULT_TEMPLATES) return;
+  if (waTplDirty && !force) { refreshWaTplState(); return; }
+  WA_TPL_FIELDS.forEach(([key]) => {
+    const el = $('waTpl-' + key);
+    if (el) el.value = waTplSaved()[key] || waTplDefaults()[key] || '';
+  });
+  waTplDirty = false;
+  refreshWaTplState();
+}
+$('waTplSave').addEventListener('click', async () => {
+  const templates = {};
+  for (const [key, label] of WA_TPL_FIELDS) {
+    const value = waTplFieldValue(key);
+    const check = GbWa.validateWaTemplate(value);
+    if (!check.ok) {
+      wpMsg('Template ' + label + ' tidak valid: ' + check.error, false);
+      setWaTplOpen(true);
+      $('waTpl-' + key).focus();
+      return;
+    }
+    templates[key] = value;
+  }
+  const data = await wpAction(
+    {action: 'wa_templates_save', templates}, 'Simpan template WhatsApp');
+  if (data) {
+    waTplDirty = false;
+    syncWaTplEditor(true);
+    wpMsg('Template pesan WhatsApp tersimpan — dipakai tombol Kirim WA ' +
+      'kartu situs dan notifikasi push berikutnya.', true);
+  }
+});
+$('waTplResetAll').addEventListener('click', async () => {
+  const ok = await askConfirm({
+    title: 'Reset semua template WhatsApp?',
+    message: 'Semua jenis pesan kembali ke kalimat bawaan. ' +
+      'Template custom yang tersimpan dihapus.',
+    confirmLabel: 'Reset semua', danger: true,
+  });
+  if (!ok) return;
+  const data = await wpAction(
+    {action: 'wa_templates_reset'}, 'Reset template WhatsApp');
+  if (data) {
+    waTplDirty = false;
+    syncWaTplEditor(true);
+    wpMsg('Template pesan WhatsApp direset ke kalimat bawaan.', true);
+  }
+});
+buildWaTplEditor();
+
 function wpMsg(text, ok){
   const el = $('wpMsg');
   el.textContent = text;
@@ -2138,7 +2429,9 @@ const WA_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" ' +
   'fill="currentColor"/></svg>';
 function waButton(s, oldProbe){
   const site = oldProbe ? {...s, last: null} : s;
-  const text = window.GbWa ? GbWa.waText(site)
+  const text = window.GbWa ? GbWa.waText(site, {
+      templates: (wpData && wpData.wa_templates) || {},
+    })
     : 'Info: ' + s.name + ' belum ada hasil cek terakhir.';
   const platform = window.GbWa ? GbWa.platformOf() : 'desktop';
   const href = window.GbWa ? GbWa.waShareUrl(text)
@@ -2460,6 +2753,7 @@ function applyWpData(data){
   $('updated').textContent = 'Diperbarui ' + clock(data.generated_at);
   hideBanner();
   renderWp();
+  syncWaTplEditor();
   if (agentSiteId && !$('agentDlg').hidden) renderAgentDlg();
 }
 async function loadWp(manual){

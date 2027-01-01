@@ -4,6 +4,65 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.17 — 2027-01-01
+
+Pengaturan template pesan WhatsApp, atas permintaan user:
+kalimat forward tombol Kirim WA sekarang bisa diedit sendiri,
+tidak lagi terkunci di kode.
+
+- **Editor di halaman Sites:** collapsible **Template pesan
+  WhatsApp** persis di bawah **Tambah / Import situs** (di atas
+  toolbar Filter), default tertutup seperti form tambah/import.
+  Editor per jenis kejadian — situs down, normal, pulih, SSL
+  kritis, belum dicek, nonaktif, agregat down/pulih/SSL (≥4
+  sejenis) — masing-masing dengan pratinjau data contoh yang
+  berubah langsung, badge Bawaan/Custom tersimpan/Diubah, hitung
+  karakter, **Reset jenis ini**, lalu **Simpan template** dan
+  **Reset semua ke bawaan** (dialog konfirmasi custom). Chip
+  placeholder bisa di-tap buat menyisipkan ke kolom aktif:
+  `{domain}`, `{http}` (mis. `HTTP 500`; down tanpa HTTP:
+  `timeout`/`tidak terjangkau`), `{waktu}` (mis. `14.05 WIB`),
+  `{ssl_hari}`, `{jumlah}`, `{daftar}` (maks 3 domain +
+  `, +n lainnya`). Placeholder tidak dikenal dibiarkan apa
+  adanya di pesan dan ditandai kuning + diperingatkan di
+  pratinjau, bukan diam-diam hilang.
+- **Validasi + bawaan persis:** satu baris, maks 300 karakter,
+  tanpa URL berskema dan tanpa token/secret — aturan yang sama
+  di editor dan server (`validateWaTemplate` di `public/wa.js`),
+  satu jenis tidak valid menolak seluruh simpan dengan pesan per
+  jenis. Kolom kosong / sama persis bawaan / reset tidak
+  disimpan; pembentuk kalimat bawaan alpha.16 yang jalan persis,
+  termasuk varian down timeout dan SSL sudah kedaluwarsa.
+  Hasil render custom dipotong 300 supaya selalu lolos validasi
+  service worker + halaman forward.
+- **Penyimpanan tanpa function baru:** template custom di Blob
+  private `gitlab-board/wa-templates.json` (terpisah dari state
+  auth, registry Sites, dan push; fallback KV
+  `gb:wa_templates`, file `data/wa-templates.json` di Docker),
+  dibaca/ditulis lewat endpoint `/api/sites` yang sudah ada
+  (`wa_templates_save` / `wa_templates_reset`, di belakang
+  gerbang login yang sama; functions tetap 10). Payload
+  `GET /api/sites` membawa `wa_templates` +
+  `wa_template_defaults` buat editor dan tombol kartu.
+- **Dipakai di semua jalur:** tombol Kirim WA tiap kartu Sites,
+  `wa_text` tombol Kirim WA notifikasi push (satuan + agregat,
+  lewat `lib/monitor.js`), dan halaman forward `/wa-forward`
+  yang menampilkan kalimat hasil render itu — tetap manual,
+  tidak ada yang berubah dari perilaku alpha.16. Pemeriksa
+  berkala membaca template dengan cache 60 detik per instance
+  dan fallback cache terakhir / kalimat bawaan bila penyimpanan
+  gagal dibaca; notifikasi tidak pernah gagal gara-gara
+  template.
+- Tes: harness baru `test/wa-templates.test.js` (bawaan persis
+  semua jenis, custom + placeholder, placeholder asing,
+  validasi, push custom satuan/agregat, simpan/reset lewat
+  handler `/api/sites`, cache + fallback, lokasi editor +
+  mobile) dan harness browser mobile 390px + desktop: buka
+  editor, edit, pratinjau placeholder asing tertandai, validasi
+  URL menonaktifkan simpan, simpan mengubah kalimat tombol
+  kartu, reset mengembalikan bawaan, tanpa overflow horizontal.
+  `npm test` hijau, `node --check` semua file JS yang diubah.
+
 ## v0.9.0-alpha.16 — 2027-01-01
 
 Halaman forward WhatsApp jadi manual penuh, atas permintaan
