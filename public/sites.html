@@ -474,6 +474,15 @@
   .badges .badge{margin-left:0}
   .badge.b-up{background:var(--ok-soft);color:var(--ok)}
   .badge.b-down{background:var(--fail-soft);color:var(--fail)}
+  .badge.b-slow{background:var(--pend-soft);color:var(--pend);text-transform:none;letter-spacing:0}
+  /* alpha.19 load time per kartu: >3 dtk kuning, >8 dtk oranye */
+  .load-time{border-radius:999px;padding:1px 8px;background:var(--skip-soft)}
+  .load-time b{color:var(--ink)}
+  .load-time.lt-warn{background:#fef3c7;color:#854d0e}
+  .load-time.lt-warn b{color:#854d0e}
+  .load-time.lt-bad{background:var(--pend-soft);color:var(--pend)}
+  .load-time.lt-bad b{color:var(--pend)}
+  .kpi.k-slow::before{background:#eab308} .kpi.k-slow .num{color:#a16207}
   .badge.b-wp{background:var(--accent-soft);color:var(--accent-ink);text-transform:none;letter-spacing:0}
   .badge.b-woo{background:#f3e8fd;color:#6d28a8;text-transform:none;letter-spacing:0}
   .badge.b-nonwp{background:var(--skip-soft);color:var(--skip);text-transform:none;letter-spacing:0}
@@ -2576,6 +2585,20 @@ document.addEventListener('click', e => {
       !(GbWa.isFirefoxAndroid && GbWa.isFirefoxAndroid())) return;
   GbWa.armWaFallback(a.dataset.waText || '');
 });
+/* alpha.19: load time = waktu respons probe homepage (mulai request
+   sampai respons diterima board), BUKAN full page load browser.
+   Format Indonesia: <1 dtk tampil ms, selebihnya koma desimal. */
+function fmtLoadTime(ms){
+  if (ms == null) return null;
+  if (ms < 1000) return Math.round(ms) + ' ms';
+  return (ms / 1000).toFixed(1).replace('.', ',') + ' dtk';
+}
+function loadTier(ms){
+  if (ms == null) return '';
+  if (ms > 8000) return ' lt-bad';
+  if (ms > 3000) return ' lt-warn';
+  return '';
+}
 function wpCard(s, i){
   const l = s.last;
   const oldProbe = wpIsOldProbe(s);
@@ -2597,6 +2620,13 @@ function wpCard(s, i){
       badges.push(l.up
         ? '<span class="badge b-up"><span class="dot d-success"></span>Up</span>'
         : '<span class="badge b-down"><span class="dot d-failed"></span>Down</span>');
+      // alpha.19: up tapi sangat lambat (>8 dtk) dapat badge —
+      // situsnya hidup, cuma responsnya pelan, bukan down.
+      if (l.up && l.latency_ms != null && l.latency_ms > 8000) {
+        badges.push('<span class="badge b-slow" title="Situs hidup tapi ' +
+          'homepage sangat lambat merespons">Lambat ' +
+          fmtLoadTime(l.latency_ms) + '</span>');
+      }
     }
     const stack = Array.isArray(l.stack) ? l.stack : [];
     if (l.is_wordpress && !stack.some(t => t.name === 'WordPress')) {
@@ -2620,7 +2650,13 @@ function wpCard(s, i){
   if (!disabled) badges.push(agentBadges(s));
   const meta = [];
   if (l && !oldProbe && l.http_status) meta.push('<span>HTTP <b>' + l.http_status + '</b></span>');
-  if (l && !oldProbe && l.latency_ms != null) meta.push('<span>Latency <b>' + l.latency_ms + ' ms</b></span>');
+  if (l && !oldProbe && l.latency_ms != null) {
+    meta.push('<span class="load-time' + loadTier(l.latency_ms) + '" ' +
+      'title="Load time: waktu respons probe homepage dari board ' +
+      '(mulai request sampai respons diterima), bukan full page ' +
+      'load di browser">Load time <b>' + fmtLoadTime(l.latency_ms) +
+      '</b></span>');
+  }
   if (l) meta.push('<span>Dicek ' + ago(l.checked_at) + '</span>');
   if (disabled) meta.push('<span>tidak diprobe, di luar KPI</span>');
   const techBits = [];
@@ -2709,6 +2745,8 @@ function renderWp(){
     ['k-total', 'Situs aktif', (sum.total != null ? sum.total : active.length) +
       (sum.disabled ? ' (+' + sum.disabled + ' nonaktif)' : '')],
     ['k-run', 'SSL <30 hari', sum.ssl_critical || 0],
+    ['k-slow', 'Lambat >3 dtk', sum.slow != null ? sum.slow
+      : checked.filter(s => s.last.up && s.last.latency_ms > 3000).length],
   ];
   $('wpKpis').innerHTML = defs.map((d, i) =>
     '<div class="kpi ' + d[0] + '" style="animation-delay:' + (i*55) + 'ms">' +

@@ -1,6 +1,6 @@
 # gitlab-board
 
-![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.18-blue)
+![Versi](https://img.shields.io/badge/versi-0.9.0--alpha.19-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D%2018-339933)
 ![Dependency](https://img.shields.io/badge/dependency-nol-brightgreen)
 
@@ -437,8 +437,18 @@ buat data lengkap dari dalam situs:
   up/down tetap murni dari probe eksternal, agent ditandai stale.
   Plugin-nya pasif (tidak phone-home); repo + rilisnya di
   [IsmanID/pantawlink](https://github.com/IsmanID/pantawlink).
-- Probe budget 8 detik per situs, konkurensi 10, cap body 512 KB,
-  redirect diikuti manual maks 5 hop. Hasil disimpan sebagai cache:
+- Probe (alpha.19): homepage dapat budget sendiri (cek manual
+  10 detik, pemeriksa berkala 8 detik); yang timeout/koneksi-reset
+  di-retry sekali dengan budget lebih lama (20/15 detik) di dalam
+  budget total bulk (50/45 detik, konkurensi 25/20) supaya situs
+  lambat tapi sehat tidak divonis down dan bulk 61 situs tetap di
+  bawah batas function 60 detik. Deteksi `/wp-json/` budget
+  terpisah 5 detik dan tidak pernah mengubah up/down. Cap body
+  512 KB, redirect diikuti manual maks 5 hop. Tiap kartu
+  menampilkan **Load time** hasil probe terakhir (waktu respons
+  probe homepage dari board, bukan full page load browser;
+  >3 detik kuning, >8 detik oranye + badge Lambat, status tetap
+  up) dan KPI **Lambat >3 dtk**. Hasil disimpan sebagai cache:
   halaman membuka cache dan cek ulang otomatis bila cache >10 menit
   atau dari versi probe lama; ada tombol **Cek ulang semua** dan cek
   per situs.

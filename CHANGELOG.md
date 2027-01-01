@@ -4,6 +4,49 @@ Semua rilis gitlab-board dicatat di sini. Versi mengikuti semver;
 selama belum stabil memakai suffix alpha/beta. Setiap rilis diberi
 tag git `v<versi>` dan versinya tampil di header dashboard.
 
+## v0.9.0-alpha.19 — 2027-01-01
+
+Perbaikan status down palsu situs lambat + keterangan load time,
+laporan user: "kenapa ya, gua cek drm sama rallybase bisa dibuka
+di web, tapi statusnya down" lalu "kalo gitu kasih keterangan
+load time di tiap site".
+
+- **Akar masalah (terbukti curl):** kedua situs sehat tapi lambat
+  — drmwear.id HTTP 200 total ~6,0 detik (TTFB ~5,3 detik),
+  rally-base-lac.vercel.app HTTP 200 total ~8,2–8,7 detik.
+  Budget probe lama terlalu pendek: pemeriksa berkala 6 detik
+  memvonis keduanya timeout/down, cek manual 8 detik (dibagi
+  homepage + wp-json) juga melewati rally-base.
+- **Probe tidak lagi memvonis situs lambat sehat:** homepage dapat
+  budget sendiri (manual 10 detik, berkala 8 detik); timeout /
+  koneksi-reset di-retry sekali dengan budget lebih lama
+  (20/15 detik) di dalam budget total bulk (50/45 detik,
+  konkurensi 25/20) supaya bulk 61 situs tetap di bawah batas
+  function 60 detik. DNS gagal, koneksi ditolak, dan HTTP 5xx
+  tidak di-retry (kegagalan nyata). Yang tetap diam sesudah retry
+  error-nya jujur: "Timeout (dicoba 2x, terakhir >15 dtk tidak
+  merespons)". Deteksi `/wp-json/` budget terpisah 5 detik —
+  wp-json lambat tidak mengubah up/down. Deadline sekarang total
+  (timer keras + DNS dibatasi deadline), body yang menetes pelan
+  tidak bisa melewati budget. `PROBE_VERSION` naik ke 3: cache
+  hasil lama otomatis cek ulang saat halaman dibuka.
+- **Load time di tiap kartu Sites:** pill "Load time 850 ms" /
+  "1,2 dtk" / "8,7 dtk" (koma desimal Indonesia) dari probe
+  terakhir, tersimpan di cache probe (`latency_ms`). Tooltip
+  jujur: waktu respons probe homepage dari board, bukan full
+  page load browser. >3 detik kuning, >8 detik oranye + badge
+  **Lambat** — status tetap Up. KPI baru **Lambat >3 dtk**.
+- Tes: `test/probe.test.js` baru (stub lokal: lambat sehat up
+  sesudah retry, hang tetap down 2x coba, HTTP 500 down tanpa
+  retry, body trickle dipotong deadline, wp-json menggantung
+  tidak membuat down, budget bulk memotong, summary lambat,
+  format load time). Simulasi timing persis dua domain dengan
+  opsi cron baru: drm ~6,0 dtk up 1x coba, rally ~8,7 dtk up
+  sesudah retry. Harness browser mobile 390px: kartu 850 ms /
+  1,2 / 6,0 kuning / 8,7 oranye + badge Lambat tampil, KPI
+  Lambat = 2, tanpa overflow horizontal. `npm test` hijau,
+  `node --check` semua file JS yang diubah.
+
 ## v0.9.0-alpha.18 — 2027-01-01
 
 Perbaikan bug editor template WhatsApp alpha.17, laporan user:
